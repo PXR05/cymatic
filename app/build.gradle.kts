@@ -8,6 +8,12 @@ android {
     defaultConfig {
         applicationId = "com.pxr.cymatic"
     }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+        }
+    }
     packaging {
         dex.useLegacyPackaging = true
         jniLibs.useLegacyPackaging = true

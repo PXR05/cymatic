@@ -21,9 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +73,7 @@ internal fun ClickWheel(
     val currentPauseMs by rememberUpdatedState(movementPauseMs)
     val feedbackEnabled by rememberUpdatedState(hapticsEnabled)
     val movementStarted by rememberUpdatedState(onMovementStarted)
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberWheelHaptics()
     val colors = MaterialTheme.colorScheme
     var pressed by remember { mutableStateOf<WheelButton?>(null) }
 
@@ -113,7 +111,7 @@ internal fun ClickWheel(
                                 if (!rotated) {
                                     held = true
                                     if (feedbackEnabled)
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptics.longPress()
                                     hold(button)
                                     if (button == WheelButton.PREVIOUS || button == WheelButton.NEXT) {
                                         while (true) {
@@ -169,9 +167,7 @@ internal fun ClickWheel(
                                                     rotate(steps)
                                                     accumulated -= steps * stepAngle
                                                     if (feedbackEnabled)
-                                                        haptic.performHapticFeedback(
-                                                            HapticFeedbackType.TextHandleMove
-                                                        )
+                                                        haptics.tick()
                                                 }
                                                 angle = nextAngle
                                             }
@@ -184,7 +180,7 @@ internal fun ClickWheel(
                                 } while (event.changes.any { it.id == down.id && it.pressed })
                                 if (!cancelled && !rotated && !held) {
                                     if (feedbackEnabled)
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.click()
                                     press(button)
                                 }
                             } finally {
