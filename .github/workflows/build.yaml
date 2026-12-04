@@ -134,11 +134,19 @@ jobs:
           mv "$SIGNED_APK" "$RENAMED_APK"
           echo "RENAMED_APK=$RENAMED_APK" >> $GITHUB_ENV
 
+      - name: Generate APK delta index
+        run: |
+          DELTA_INDEX="${{ env.RENAMED_APK }}.delta.json"
+          python3 scripts/generate_apk_delta_index.py "${{ env.RENAMED_APK }}" "$DELTA_INDEX"
+          echo "DELTA_INDEX=$DELTA_INDEX" >> $GITHUB_ENV
+
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
           name: signed-apk-player
-          path: ${{ env.RENAMED_APK }}
+          path: |
+            ${{ env.RENAMED_APK }}
+            ${{ env.DELTA_INDEX }}
 
       - name: Upload release notes
         uses: actions/upload-artifact@v4
@@ -166,7 +174,9 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: ${{ github.workspace }}/signed-apk/*.apk
+          files: |
+            ${{ github.workspace }}/signed-apk/*.apk
+            ${{ github.workspace }}/signed-apk/*.apk.delta.json
           body_path: ${{ github.workspace }}/release-notes.md
           tag_name: ${{ needs.resolve-tag.outputs.tag }}
           prerelease: ${{ contains(needs.resolve-tag.outputs.tag, '-') }}

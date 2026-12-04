@@ -75,7 +75,6 @@ internal fun WheelBrowser(
                             WheelPlayerMenu(state, playback, controller, trackActions = true)
                         },
                 LEGACY_LYRICS_ROUTE to {
-                    // Redirect navigation state restored from a version with a separate Lyrics page.
                     LaunchedEffect(state) { state.restoreLyricsRoute() }
                 },
                 Screen.Queue.route to { WheelQueueScreen(onNowPlaying = state::nowPlaying) },

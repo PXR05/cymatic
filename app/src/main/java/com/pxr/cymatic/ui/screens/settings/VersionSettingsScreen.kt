@@ -1,12 +1,10 @@
 package com.pxr.cymatic.ui.screens.settings
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,10 +12,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -31,14 +29,17 @@ import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
 import com.pxr.cymatic.ui.navigation.Screen
+import com.pxr.cymatic.update.ApkDeltaUpdater
+import com.pxr.cymatic.update.UpdateProgress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 private const val GITHUB_OWNER = "pxr05"
 private const val GITHUB_REPO = "cymatic"
@@ -48,6 +49,8 @@ internal data class ReleaseInfo(
     val versionUrl: String,
     val changelog: String,
     val apkUrl: String?,
+    val apkName: String? = null,
+    val deltaManifestUrl: String? = null,
 )
 
 @Composable
@@ -58,63 +61,11 @@ internal fun VersionSettingsScreen(
 ) {
     val navController = LocalNavController.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val currentVersion = remember { getCurrentVersion(context) }
-
-    LaunchedEffect(model.downloadId) {
-        val id = model.downloadId ?: return@LaunchedEffect
-        val downloadManager = context.getSystemService(DownloadManager::class.java)
-        withContext(Dispatchers.IO) {
-            while (isActive) {
-                val query = DownloadManager.Query().setFilterById(id)
-                downloadManager.query(query)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        when (
-                            cursor.getInt(
-                                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
-                            )
-                        ) {
-                            DownloadManager.STATUS_SUCCESSFUL -> {
-                                val uri = downloadManager.getUriForDownloadedFile(id)
-                                withContext(Dispatchers.Main) {
-                                    model.downloadedApkUri = uri
-                                    model.downloadStatus = "Downloaded"
-                                }
-                                return@withContext
-                            }
-
-                            DownloadManager.STATUS_FAILED -> {
-                                withContext(Dispatchers.Main) {
-                                    model.downloadStatus = "Download failed"
-                                }
-                                return@withContext
-                            }
-
-                            DownloadManager.STATUS_RUNNING ->
-                                withContext(Dispatchers.Main) {
-                                    model.downloadStatus = "Downloading"
-                                }
-
-                            DownloadManager.STATUS_PENDING ->
-                                withContext(Dispatchers.Main) {
-                                    model.downloadStatus = "Pending"
-                                }
-                        }
-                    }
-                }
-                delay(1000)
-            }
-        }
-    }
 
     fun checkUpdates() = model.checkUpdates()
 
-    fun download(release: ReleaseInfo) {
-        enqueueDownload(context, release).also {
-            model.downloadId = it
-            model.downloadStatus = "Starting"
-        }
-    }
+    fun download(release: ReleaseInfo) = model.downloadUpdate(context, release)
 
     LaunchedEffect(pageRoute) {
         if (pageRoute == Screen.Changelog.route && model.latestRelease == null) checkUpdates()
@@ -172,7 +123,7 @@ internal fun VersionSettingsScreen(
                                 if (release.apkUrl == null) "No APK available"
                                 else model.downloadStatus,
                                 icon = pixelIcon(R.drawable.ic_pixel_download),
-                                enabled = release.apkUrl != null && model.downloadId == null,
+                                enabled = release.apkUrl != null && !model.isDownloading,
                             ) {
                                 download(release)
                             }
@@ -233,22 +184,35 @@ private suspend fun fetchLatestRelease(): ReleaseInfo? =
                 val body = json.optString("body", "")
                 val assets = json.optJSONArray("assets")
                 var apkUrl: String? = null
+                var apkName: String? = null
+                var fallbackDeltaUrl: String? = null
+                val deltaUrlsByName = HashMap<String, String>()
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val asset = assets.getJSONObject(i)
                         val name = asset.optString("name")
-                        if (isPlayerApk(name)) {
-                            apkUrl = asset.optString("browser_download_url")
-                            break
+                        val downloadUrl = asset.optString("browser_download_url")
+                        if (apkUrl == null && isPlayerApk(name)) {
+                            apkUrl = downloadUrl
+                            apkName = name
+                        } else if (isPlayerDeltaManifest(name)) {
+                            deltaUrlsByName[name] = downloadUrl
+                            if (fallbackDeltaUrl == null) {
+                                fallbackDeltaUrl = downloadUrl
+                            }
                         }
                     }
                 }
+                val deltaManifestUrl =
+                    apkName?.let { deltaUrlsByName["$it$DELTA_MANIFEST_SUFFIX"] } ?: fallbackDeltaUrl
                 if (tagName.isNotBlank()) {
                     ReleaseInfo(
                         versionName = tagName.trimStart('v', 'V'),
                         versionUrl = htmlUrl,
                         changelog = body,
                         apkUrl = apkUrl,
+                        apkName = apkName,
+                        deltaManifestUrl = deltaManifestUrl,
                     )
                 } else {
                     null
@@ -260,23 +224,6 @@ private suspend fun fetchLatestRelease(): ReleaseInfo? =
             connection.disconnect()
         }
     }
-
-private fun enqueueDownload(
-    context: Context,
-    release: ReleaseInfo,
-): Long {
-    val downloadManager = context.getSystemService(DownloadManager::class.java)
-    val request =
-        DownloadManager.Request(release.apkUrl?.toUri())
-            .setTitle("Cymatic update ${release.versionName}")
-            .setDescription("Downloading update")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(
-                Environment.DIRECTORY_DOWNLOADS,
-                "${PLAYER_APK_PREFIX}${release.versionName}.apk",
-            )
-    return downloadManager.enqueue(request)
-}
 
 private fun installApk(context: Context, apkUri: Uri?) {
     val uri = apkUri ?: return
@@ -333,7 +280,7 @@ internal class VersionSettingsViewModel : ViewModel() {
     var isChecking by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
     var latestRelease by mutableStateOf<ReleaseInfo?>(null)
-    var downloadId by mutableStateOf<Long?>(null)
+    var isDownloading by mutableStateOf(false)
     var downloadStatus by mutableStateOf("Idle")
     var downloadedApkUri by mutableStateOf<Uri?>(null)
 
@@ -351,4 +298,92 @@ internal class VersionSettingsViewModel : ViewModel() {
             }
         }
     }
+
+    fun downloadUpdate(context: Context, release: ReleaseInfo) {
+        val apkUrl = release.apkUrl ?: return
+        if (isDownloading) return
+
+        val appContext = context.applicationContext
+        isDownloading = true
+        errorMessage = null
+        downloadedApkUri = null
+        downloadStatus = "Starting"
+
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val updatesDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
+                    updatesDir.listFiles()?.forEach { it.delete() }
+
+                    val targetName =
+                        release.apkName ?: "${PLAYER_APK_PREFIX}${release.versionName}.apk"
+                    val outputFile = File(updatesDir, targetName)
+                    val installedApk = File(appContext.applicationInfo.sourceDir)
+
+                    val onProgress: (UpdateProgress) -> Unit = { progress ->
+                        val formatted = formatProgressStatus(progress)
+                        viewModelScope.launch(Dispatchers.Main) {
+                            downloadStatus = formatted
+                        }
+                    }
+
+                    val deltaUrl = release.deltaManifestUrl
+                    if (deltaUrl != null && installedApk.canRead()) {
+                        try {
+                            ApkDeltaUpdater.downloadWithDelta(
+                                installedApk = installedApk,
+                                apkUrl = apkUrl,
+                                deltaManifestUrl = deltaUrl,
+                                outputFile = outputFile,
+                                onProgress = onProgress,
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            ApkDeltaUpdater.downloadFullApk(
+                                apkUrl = apkUrl,
+                                outputFile = outputFile,
+                                onProgress = onProgress,
+                            )
+                        }
+                    } else {
+                        ApkDeltaUpdater.downloadFullApk(
+                            apkUrl = apkUrl,
+                            outputFile = outputFile,
+                            onProgress = onProgress,
+                        )
+                    }
+                }
+
+                val authority = "${appContext.packageName}.updates"
+                downloadedApkUri = FileProvider.getUriForFile(appContext, authority, result.apkFile)
+                val savedBytes = (result.totalBytes - result.downloadedBytes).coerceAtLeast(0L)
+                downloadStatus =
+                    if (result.usedDelta && savedBytes > 0L) {
+                        "Downloaded (saved ${formatMb(savedBytes)})"
+                    } else {
+                        "Downloaded"
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                downloadStatus = "Download failed"
+                errorMessage = e.message ?: "Unable to download update."
+            } finally {
+                isDownloading = false
+            }
+        }
+    }
+}
+
+private fun formatProgressStatus(progress: UpdateProgress): String {
+    if (progress.totalDownloadBytes <= 0L) {
+        return progress.phase
+    }
+    return "${progress.phase} (${formatMb(progress.downloadedBytes)} / ${formatMb(progress.totalDownloadBytes)})"
+}
+
+private fun formatMb(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return String.format(Locale.US, "%.1f MB", mb)
 }

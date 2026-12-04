@@ -12,6 +12,9 @@ android {
         dex.useLegacyPackaging = true
         jniLibs.useLegacyPackaging = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 dependencies {
     implementation(project(":shared:music"))
@@ -33,4 +36,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.guava)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+    testImplementation(libs.mockwebserver)
+    testImplementation(libs.orgjson)
 }
