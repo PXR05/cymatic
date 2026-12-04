@@ -118,6 +118,7 @@ data class WheelPageState(
     val browserRoute: String = "wheel_music",
     val browserRoot: String = "wheel_music",
     val backStack: List<String> = listOf("home"),
+    val lyricsVisible: Boolean = false,
 )
 
 private val WheelPanelKey = stringPreferencesKey("WHEEL_LAST_PANEL")
@@ -125,6 +126,7 @@ private val WheelPreviousPanelKey = stringPreferencesKey("WHEEL_LAST_PREVIOUS_PA
 private val WheelBrowserRouteKey = stringPreferencesKey("WHEEL_LAST_BROWSER_ROUTE")
 private val WheelBrowserRootKey = stringPreferencesKey("WHEEL_LAST_BROWSER_ROOT")
 private val WheelBackStackKey = stringPreferencesKey("WHEEL_LAST_BACK_STACK")
+private val WheelLyricsVisibleKey = booleanPreferencesKey("WHEEL_LYRICS_VISIBLE")
 
 private fun readWheelPageState(prefs: Preferences?): WheelPageState? {
     val p = prefs ?: return null
@@ -140,6 +142,8 @@ private fun readWheelPageState(prefs: Preferences?): WheelPageState? {
         browserRoute = browserRoute,
         browserRoot = browserRoot,
         backStack = if (backStack.isEmpty()) listOf("home") else backStack,
+        lyricsVisible = p[WheelLyricsVisibleKey]
+            ?: (panel == "LYRICS" || previousPanel == "LYRICS" || "lyrics" in backStack),
     )
 }
 
@@ -156,5 +160,6 @@ suspend fun SettingsStore.setWheelPageState(state: WheelPageState) {
         it[WheelBrowserRouteKey] = state.browserRoute
         it[WheelBrowserRootKey] = state.browserRoot
         it[WheelBackStackKey] = state.backStack.joinToString("\n")
+        it[WheelLyricsVisibleKey] = state.lyricsVisible
     }
 }

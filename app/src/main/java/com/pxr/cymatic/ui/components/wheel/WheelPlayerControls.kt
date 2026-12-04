@@ -12,12 +12,12 @@ internal class WheelPlayerControls(
     private val setupBack: (() -> Unit)? = null,
 ) {
     fun beginMovement() {
-        if (setupBack != null || !state.controlsPlayback)
+        if (setupBack != null || !state.usesNowPlayingControls)
             state.wheel.actions?.onMovementStarted?.invoke()
     }
 
     fun rotate(steps: Int) {
-        if (setupBack == null && state.controlsPlayback) {
+        if (setupBack == null && state.usesNowPlayingControls) {
             volume.adjust(steps)
         } else {
             state.wheel.actions?.onRotate?.invoke(steps)
@@ -41,28 +41,28 @@ internal class WheelPlayerControls(
         when (button) {
             WheelButton.MENU -> state.mainMenu()
             WheelButton.PREVIOUS ->
-                if (state.controlsPlayback) {
+                if (state.controlsTransport) {
                     controller?.seekToPrevious()
                 } else {
                     state.back()
                 }
 
             WheelButton.NEXT ->
-                if (state.controlsPlayback) {
+                if (state.controlsTransport) {
                     controller?.seekToNext()
                 } else {
                     selectItem()
                 }
 
             WheelButton.SELECT ->
-                if (state.controlsPlayback) {
+                if (state.usesNowPlayingControls) {
                     state.browse()
                 } else {
                     selectItem()
                 }
 
             WheelButton.PLAY ->
-                if (state.controlsPlayback) controller?.togglePlayback() else state.nowPlaying()
+                if (state.controlsTransport) controller?.togglePlayback() else state.nowPlaying()
         }
     }
 
@@ -79,10 +79,7 @@ internal class WheelPlayerControls(
                 if (menuHold != null) {
                     menuHold()
                 } else if (state.wheel.overlay == null) {
-                    if (
-                        state.panel == WheelPanel.QUICK_SETTINGS ||
-                        state.panel == WheelPanel.TRACK_ACTIONS
-                    ) {
+                    if (state.panel.isPlaybackMenu) {
                         state.back()
                     } else {
                         state.quickSettings()
@@ -91,7 +88,7 @@ internal class WheelPlayerControls(
             }
 
             WheelButton.SELECT ->
-                if (state.controlsPlayback) {
+                if (state.usesNowPlayingControls) {
                     state.trackActions()
                 } else {
                     state.wheel.actions?.onContext?.invoke()
@@ -99,7 +96,7 @@ internal class WheelPlayerControls(
 
             WheelButton.PREVIOUS,
             WheelButton.NEXT ->
-                if (state.controlsPlayback) {
+                if (state.controlsTransport) {
                     state.seekBy(
                         controller,
                         durationMs,
@@ -107,7 +104,12 @@ internal class WheelPlayerControls(
                     )
                 }
 
-            WheelButton.PLAY -> Unit
+            WheelButton.PLAY -> {
+                val hasTrack = controller?.currentMediaItem?.mediaId?.toLongOrNull() != null
+                if (!state.blocksBrowserInput && (hasTrack || state.showingLyrics)) {
+                    state.toggleLyrics()
+                }
+            }
         }
     }
 

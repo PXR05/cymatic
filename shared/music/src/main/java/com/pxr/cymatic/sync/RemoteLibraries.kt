@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object RemoteLibraries {
     private val cachedClients = ConcurrentHashMap<String, RemoteLibraryClient>()
+    private val lyricsClients = ConcurrentHashMap<String, RemoteLibraryClient>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun cachedSource(sourceId: String): RemoteLibrarySource? =
@@ -21,6 +22,7 @@ object RemoteLibraries {
 
     fun invalidate(sourceId: String) {
         cachedClients.remove(sourceId)
+        lyricsClients.remove(sourceId)
     }
 
     fun client(
@@ -28,6 +30,11 @@ object RemoteLibraries {
         source: RemoteLibrarySource,
         purpose: ClientPurpose = ClientPurpose.CATALOG,
     ): RemoteLibraryClient {
+        if (purpose == ClientPurpose.LYRICS) {
+            return lyricsClients.computeIfAbsent(source.id) {
+                createClient(context.applicationContext, source)
+            }
+        }
         if (
             purpose == ClientPurpose.ARTWORK ||
             purpose == ClientPurpose.STREAM ||

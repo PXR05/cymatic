@@ -323,11 +323,15 @@ fun WheelTextEditor(
 
 @Composable
 fun ReadingScreen(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
-    BaseScreen(title, onBack) { ReadingContent(onBack, content) }
+    BaseScreen(title, onBack) { ReadingContent(onBack, content = content) }
 }
 
 @Composable
-private fun ReadingContent(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun ReadingContent(
+    onDismiss: () -> Unit,
+    wheelEnabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val wheel = LocalWheelNavigation.current
     val overlay = LocalWheelOverlay.current
     val scroll = rememberScrollState()
@@ -341,14 +345,14 @@ private fun ReadingContent(onDismiss: () -> Unit, content: @Composable () -> Uni
                 { dismiss() },
             )
         }
-    DisposableEffect(wheel, actions, overlay) {
-        wheel?.register(actions, overlay)
+    DisposableEffect(wheel, actions, overlay, wheelEnabled) {
+        if (wheelEnabled) wheel?.register(actions, overlay)
         onDispose { wheel?.unregister(actions) }
     }
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(scroll)
+            .verticalScroll(scroll, enabled = wheelEnabled)
             .padding(24.dp)
     ) { content() }
 }

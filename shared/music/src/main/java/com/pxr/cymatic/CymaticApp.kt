@@ -9,6 +9,7 @@ import com.pxr.cymatic.data.store.PlaybackStore
 import com.pxr.cymatic.data.store.RemoteSourceRegistry
 import com.pxr.cymatic.data.store.SettingsStore
 import com.pxr.cymatic.sync.LibrarySyncJobService
+import com.pxr.cymatic.sync.OfflineLyricsJobService
 import com.pxr.cymatic.sync.OfflineSelectionStore
 import com.pxr.cymatic.sync.RemoteLibraryRepository
 import com.pxr.cymatic.sync.RemoteSourceMigration
@@ -57,6 +58,7 @@ open class CymaticApp : Application() {
                     )
                 }
             LibrarySyncJobService.reschedule(this@CymaticApp)
+            OfflineLyricsJobService.resumeDownloads(this@CymaticApp)
         }
     }
 }

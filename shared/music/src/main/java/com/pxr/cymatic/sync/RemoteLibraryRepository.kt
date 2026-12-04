@@ -207,6 +207,14 @@ internal object RemoteLibraryRepository {
             AudioRepository.getInstance(context).invalidate()
             PlaylistRepository.getInstance(context).invalidate()
             LibraryChanges.notifyChanged()
+            if (records.any { record ->
+                    val previous = old[record.remoteId]
+                    record.offlineUri != null &&
+                            (previous?.offlineUri == null || previous.dateModified != record.dateModified)
+                }
+            ) {
+                OfflineLyricsJobService.schedule(context)
+            }
         }
 
     private fun collectOffline(

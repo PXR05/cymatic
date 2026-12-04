@@ -2,6 +2,7 @@ package com.pxr.cymatic.ui.components.wheel
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.pxr.cymatic.R
@@ -10,6 +11,7 @@ import com.pxr.cymatic.ui.components.list.NavigationList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalMediaController
+import com.pxr.cymatic.ui.navigation.LEGACY_LYRICS_ROUTE
 import com.pxr.cymatic.ui.navigation.MusicNavHost
 import com.pxr.cymatic.ui.navigation.Screen
 import com.pxr.cymatic.ui.screens.settings.InterfaceSettingsScreen
@@ -52,8 +54,14 @@ internal fun WheelBrowser(
                                 volume,
                                 maxVolume,
                                 state.coverVisible,
+                                lyricsVisible = state.lyricsVisible,
                                 onToggleCover = state::toggleCover,
-                                onSeek = { controller?.seekTo(it) },
+                                onToggleLyrics = state::toggleLyrics,
+                                onSeek = { position ->
+                                    controller?.takeIf {
+                                        it.currentMediaItem?.mediaId == playback.currentMediaId
+                                    }?.seekTo(position)
+                                },
                                 onSeekStart = { state.beginSeek(controller) },
                                 onSeekEnd = { state.endSeek(controller) },
                             )
@@ -66,6 +74,10 @@ internal fun WheelBrowser(
                         {
                             WheelPlayerMenu(state, playback, controller, trackActions = true)
                         },
+                LEGACY_LYRICS_ROUTE to {
+                    // Redirect navigation state restored from a version with a separate Lyrics page.
+                    LaunchedEffect(state) { state.restoreLyricsRoute() }
+                },
                 Screen.Queue.route to { WheelQueueScreen(onNowPlaying = state::nowPlaying) },
                 Screen.InterfaceSettings.route to { InterfaceSettingsScreen() },
                 Screen.TextScrollingSettings.route to

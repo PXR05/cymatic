@@ -135,6 +135,19 @@ class AudioStreamClient(
         return result
     }
 
+    override fun getLyrics(
+        trackId: String,
+        artist: String?,
+        title: String?,
+        refetch: Boolean,
+        beforeRequest: () -> Unit,
+    ): TrackLyrics {
+        val path = "audio/${HttpTransport.encodeQuery(trackId)}/lyrics?format=json"
+        return TrackLyrics.fromJson(
+            requestJson(if (refetch) "$path&refetch=true" else path, beforeRequest)
+        )
+    }
+
     override fun openDownload(trackId: String): RemoteLibraryDownload =
         transport.wrapDownload(openTrack(trackId))
 
@@ -185,6 +198,7 @@ class AudioStreamClient(
         path: String,
         binary: Boolean = false,
         range: String? = null,
+        beforeRequest: (() -> Unit)? = null,
     ): HttpURLConnection {
         repeat(2) { attempt ->
             ensureAuthenticated()
@@ -202,6 +216,7 @@ class AudioStreamClient(
                 }
             transport.track(connection)
             try {
+                beforeRequest?.invoke()
                 connection.connect()
                 if (
                     connection.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED && attempt == 0
@@ -243,8 +258,8 @@ class AudioStreamClient(
         sessionId = JSONObject(response).getString("sessionId")
     }
 
-    private fun requestJson(path: String): JSONObject {
-        val connection = authenticatedGet(path)
+    private fun requestJson(path: String, beforeRequest: (() -> Unit)? = null): JSONObject {
+        val connection = authenticatedGet(path, beforeRequest = beforeRequest)
         val response =
             try {
                 connection.inputStream.bufferedReader().use { it.readText() }

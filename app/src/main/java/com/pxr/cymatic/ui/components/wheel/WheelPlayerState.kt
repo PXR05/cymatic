@@ -22,6 +22,7 @@ import com.pxr.cymatic.data.store.currentWheelPageState
 import com.pxr.cymatic.data.store.setWheelPageState
 import com.pxr.cymatic.data.store.wheelPageStateFlow
 import com.pxr.cymatic.ui.components.common.WheelNavigation
+import com.pxr.cymatic.ui.navigation.LEGACY_LYRICS_ROUTE
 import com.pxr.cymatic.ui.navigation.Screen
 import com.pxr.cymatic.ui.navigation.legacyPlayerRoutes
 import com.pxr.cymatic.ui.navigation.resolveScreenRoute
@@ -37,7 +38,10 @@ internal enum class WheelPanel {
     BROWSER,
     NOW_PLAYING,
     QUICK_SETTINGS,
-    TRACK_ACTIONS,
+    TRACK_ACTIONS;
+
+    val isPlaybackMenu: Boolean
+        get() = this == QUICK_SETTINGS || this == TRACK_ACTIONS
 }
 
 internal class WheelPlayerState(
@@ -47,6 +51,7 @@ internal class WheelPlayerState(
     previousPanel: WheelPanel = WheelPanel.BROWSER,
     coverVisible: Boolean = true,
     coverDefault: Boolean = true,
+    lyricsVisible: Boolean = false,
     browserRoute: String = Screen.AllSongs.createRoute(),
     browserRoot: String = libraryRoot(browserRoute),
     internal var needsBackStackRestore: Boolean = false,
@@ -58,6 +63,9 @@ internal class WheelPlayerState(
         private set
 
     var coverVisible by mutableStateOf(coverVisible)
+        private set
+
+    var lyricsVisible by mutableStateOf(lyricsVisible)
         private set
 
     var coverDefault by mutableStateOf(coverDefault)
@@ -76,14 +84,17 @@ internal class WheelPlayerState(
     private var resumeAfterSeek = false
     private var seekPositionMs: Long? = null
 
-    val isNowPlaying: Boolean
-        get() = panel == WheelPanel.NOW_PLAYING
-
     val blocksBrowserInput: Boolean
         get() = wheel.overlay != null
 
-    val controlsPlayback: Boolean
-        get() = isNowPlaying && wheel.overlay == null
+    val controlsTransport: Boolean
+        get() = panel == WheelPanel.NOW_PLAYING && !blocksBrowserInput
+
+    val usesNowPlayingControls: Boolean
+        get() = controlsTransport && !lyricsVisible
+
+    val showingLyrics: Boolean
+        get() = panel == WheelPanel.NOW_PLAYING && lyricsVisible
 
     fun beginSeek(controller: MediaController?) {
         val player = controller ?: return
@@ -152,21 +163,36 @@ internal class WheelPlayerState(
     }
 
     fun nowPlaying() {
-        val previous = nav.currentBackStackEntry
-        if (panel == WheelPanel.QUICK_SETTINGS || panel == WheelPanel.TRACK_ACTIONS) {
-            if (nav.previousBackStackEntry?.destination?.route == Screen.NowPlaying.route) {
-                nav.popBackStack()
-            } else {
-                val menu = nav.currentDestination?.id
-                nav.navigate(Screen.NowPlaying.route) {
-                    if (menu != null) popUpTo(menu) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
-        } else {
-            nav.navigate(Screen.NowPlaying.route) { launchSingleTop = true }
+        if (panel.isPlaybackMenu && previousPanel == WheelPanel.NOW_PLAYING) {
+            nav.popBackStack()
+            return
         }
-        if (nav.currentBackStackEntry === previous) clearDialogs()
+        val route = nav.currentDestination?.route
+        if (route == Screen.NowPlaying.route) {
+            clearDialogs()
+            return
+        }
+        nav.navigate(Screen.NowPlaying.route) {
+            if (panel.isPlaybackMenu || route == LEGACY_LYRICS_ROUTE) {
+                nav.currentDestination?.id?.let { popUpTo(it) { inclusive = true } }
+            }
+            launchSingleTop = true
+        }
+    }
+
+    fun lyrics() {
+        lyricsVisible = true
+        nowPlaying()
+    }
+
+    fun restoreLyricsRoute() {
+        if (nav.currentDestination?.route != LEGACY_LYRICS_ROUTE) return
+        nav.popBackStack()
+        lyrics()
+    }
+
+    fun toggleLyrics() {
+        if (panel == WheelPanel.NOW_PLAYING) lyricsVisible = !lyricsVisible else lyrics()
     }
 
     fun browse() {
@@ -207,6 +233,7 @@ internal class WheelPlayerState(
     internal fun applyPersistedState(saved: WheelPageState) {
         browserRoute = saved.browserRoute.currentLibraryRoute()
         browserRoot = libraryRoot(browserRoute)
+        lyricsVisible = saved.lyricsVisible
     }
 }
 
@@ -228,7 +255,8 @@ private fun libraryRoot(route: String): String =
     }
 
 private fun String.toWheelPanel(): WheelPanel =
-    WheelPanel.entries.firstOrNull { it.name == this } ?: WheelPanel.BROWSER
+    if (this == "LYRICS") WheelPanel.NOW_PLAYING
+    else WheelPanel.entries.firstOrNull { it.name == this } ?: WheelPanel.BROWSER
 
 @Composable
 internal fun rememberWheelPlayerState(
@@ -247,6 +275,7 @@ internal fun rememberWheelPlayerState(
                         it.browserRoute,
                         it.browserRoot,
                         it.coverDefault,
+                        it.lyricsVisible,
                     )
                 },
                 restore = {
@@ -257,6 +286,8 @@ internal fun rememberWheelPlayerState(
                         previousPanel = (it[1] as String).toWheelPanel(),
                         coverVisible = it[2] as Boolean,
                         coverDefault = it.getOrNull(5) as? Boolean ?: coverDefault,
+                        lyricsVisible = it.getOrNull(6) as? Boolean
+                            ?: ("LYRICS" in it.take(2)),
                         browserRoute = it[3] as String,
                         browserRoot = it[4] as String,
                         needsBackStackRestore = false,
@@ -274,6 +305,7 @@ internal fun rememberWheelPlayerState(
                 previousPanel = saved?.previousPanel?.toWheelPanel() ?: WheelPanel.BROWSER,
                 coverVisible = coverDefault,
                 coverDefault = coverDefault,
+                lyricsVisible = saved?.lyricsVisible == true,
                 browserRoute = saved?.browserRoute ?: Screen.AllSongs.createRoute(),
                 browserRoot = saved?.browserRoot ?: Screen.AllSongs.createRoute(),
                 needsBackStackRestore = true,
@@ -304,6 +336,7 @@ internal fun rememberWheelPlayerState(
                 val currentRoutes = navigator.backStack.value.mapNotNull { it.resolvedRoute() }
                 if (currentRoutes.size <= 1 && saved.backStack.isNotEmpty()) {
                     saved.backStack
+                        .migrateLyricsRoute()
                         .filterNot { it == MUSIC_BROWSER_ROUTE }
                         .dropWhile { it == Screen.Home.route }
                         .forEach { route ->
@@ -321,33 +354,40 @@ internal fun rememberWheelPlayerState(
         }
         combine(
             snapshotFlow {
-                listOf(
-                    state.panel.name,
-                    state.previousPanel.name,
-                    state.browserRoute,
-                    state.browserRoot,
+                WheelPageState(
+                    panel = state.panel.name,
+                    previousPanel = state.previousPanel.name,
+                    browserRoute = state.browserRoute,
+                    browserRoot = state.browserRoot,
+                    lyricsVisible = state.lyricsVisible,
                 )
             },
             navigator.backStack,
-        ) { stateFields, backStackEntries ->
+        ) { pageState, backStackEntries ->
             val routes =
                 backStackEntries
                     .mapNotNull { it.resolvedRoute() }
+                    .migrateLyricsRoute()
                     .ifEmpty {
                         listOf(Screen.Home.route)
                     }
-            WheelPageState(
-                panel = stateFields[0],
-                previousPanel = stateFields[1],
-                browserRoute = stateFields[2],
-                browserRoot = stateFields[3],
-                backStack = routes,
-            )
+            pageState.copy(backStack = routes)
         }
             .distinctUntilChanged()
             .collectLatest { pageState -> SettingsStore.setWheelPageState(pageState) }
     }
     return state
+}
+
+private fun List<String>.migrateLyricsRoute(): List<String> = buildList {
+    for (route in this@migrateLyricsRoute) {
+        if (route == LEGACY_LYRICS_ROUTE) {
+            while (lastOrNull().routePanel().isPlaybackMenu) removeAt(lastIndex)
+            if (lastOrNull() != Screen.NowPlaying.route) add(Screen.NowPlaying.route)
+        } else {
+            add(route)
+        }
+    }
 }
 
 private fun NavBackStackEntry.resolvedRoute(): String? {
@@ -388,7 +428,7 @@ private fun NavBackStackEntry.musicBrowserRoute(): String? {
 
 private fun String?.routePanel(): WheelPanel =
     when (this) {
-        Screen.NowPlaying.route -> WheelPanel.NOW_PLAYING
+        Screen.NowPlaying.route, LEGACY_LYRICS_ROUTE -> WheelPanel.NOW_PLAYING
         Screen.QuickSettings.route -> WheelPanel.QUICK_SETTINGS
         Screen.TrackActions.route -> WheelPanel.TRACK_ACTIONS
         else -> WheelPanel.BROWSER

@@ -157,7 +157,10 @@ fun MusicNavHost(
                     Box(currentContentModifier.value.fillMaxSize()) { content(entry) }
                     currentOverlay.value()
                 }
-                if (route != Screen.NowPlaying.route && route != Screen.ReportBug.route) {
+                if (route != Screen.NowPlaying.route &&
+                    route != LEGACY_LYRICS_ROUTE &&
+                    route != Screen.ReportBug.route
+                ) {
                     currentFooter.value()
                 }
             }

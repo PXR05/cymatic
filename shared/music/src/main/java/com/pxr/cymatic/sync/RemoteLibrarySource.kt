@@ -120,6 +120,7 @@ enum class ClientPurpose {
     STREAM,
     ARTWORK,
     RADIO,
+    LYRICS,
 }
 
 sealed interface StreamQuality {
@@ -139,6 +140,14 @@ interface RemoteLibraryClient {
     fun getTracks(): List<RemoteTrack>
     fun getPlaylists(): List<RemotePlaylist>
     fun openDownload(trackId: String): RemoteLibraryDownload
+    fun getLyrics(
+        trackId: String,
+        artist: String?,
+        title: String?,
+        refetch: Boolean = false,
+        beforeRequest: () -> Unit,
+    ): TrackLyrics = TrackLyrics.Unavailable
+
     fun openArtwork(trackId: String, artworkId: String? = null): RemoteLibraryDownload =
         throw UnsupportedOperationException("Artwork is not supported by this source")
 

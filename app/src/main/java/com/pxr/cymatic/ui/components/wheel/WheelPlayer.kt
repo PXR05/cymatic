@@ -50,17 +50,20 @@ fun WheelPlayer(
     val setupState by setup.state.collectAsState()
     val settingUp = setupState.step != MusicSetupStep.COMPLETE
     val controller = LocalMediaController.current
-    val playback = rememberPlaybackState(controller)
     val settings by
     SettingsStore.interfaceSettingsFlow.collectAsState(
         initial = SettingsStore.currentInterfaceSettings
     )
-    WheelScreenAwake(settings.screenAwakeMode, playback.isPlaying)
     val battery = rememberBatteryState()
     val wheel = remember { WheelNavigation() }
     val state =
         rememberWheelPlayerState(LocalNavController.current, wheel, settings.coverVisibleByDefault)
-    val volume = rememberMusicVolumeState(poll = state.controlsPlayback)
+    val playback = rememberPlaybackState(
+        controller,
+        positionUpdateMs = if (state.showingLyrics) 32L else 500L,
+    )
+    WheelScreenAwake(settings.screenAwakeMode, playback.isPlaying)
+    val volume = rememberMusicVolumeState(poll = state.usesNowPlayingControls)
     val controls =
         WheelPlayerControls(
             state,

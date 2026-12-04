@@ -233,16 +233,22 @@ fun legacyPlayerRoutes(
 ): List<String> {
     fun route(value: String): String? =
         when (value) {
-            "NOW_PLAYING" -> Screen.NowPlaying.route
+            "NOW_PLAYING", "LYRICS" -> Screen.NowPlaying.route
             "QUICK_SETTINGS" -> Screen.QuickSettings.route
             "TRACK_ACTIONS" -> Screen.TrackActions.route
             else -> null
         }
 
-    val playerRoutes =
-        setOf(Screen.NowPlaying.route, Screen.QuickSettings.route, Screen.TrackActions.route)
+    val playerRoutes = setOf(
+        Screen.NowPlaying.route,
+        LEGACY_LYRICS_ROUTE,
+        Screen.QuickSettings.route,
+        Screen.TrackActions.route,
+    )
     if (backStack.any { it in playerRoutes }) return emptyList()
     val current = route(panel) ?: return emptyList()
     val previous = route(previousPanel)
     return listOfNotNull(previous?.takeIf { it != current }, current)
 }
+
+internal const val LEGACY_LYRICS_ROUTE = "lyrics"

@@ -1,6 +1,8 @@
 package com.pxr.cymatic.sync.subsonic
 
 import android.util.Log
+import com.pxr.cymatic.sync.LyricLine
+import com.pxr.cymatic.sync.LyricWord
 import com.pxr.cymatic.sync.RemoteLibraryClient
 import com.pxr.cymatic.sync.RemoteLibraryDownload
 import com.pxr.cymatic.sync.RemotePlaylist
@@ -8,7 +10,9 @@ import com.pxr.cymatic.sync.RemoteRequestException
 import com.pxr.cymatic.sync.RemoteTrack
 import com.pxr.cymatic.sync.StreamQuality
 import com.pxr.cymatic.sync.StreamRange
+import com.pxr.cymatic.sync.TrackLyrics
 import com.pxr.cymatic.sync.http.HttpTransport
+import com.pxr.cymatic.sync.lyricText
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -186,6 +190,118 @@ class SubsonicClient(
         return result
     }
 
+    override fun getLyrics(
+        trackId: String,
+        artist: String?,
+        title: String?,
+        refetch: Boolean,
+        beforeRequest: () -> Unit,
+    ): TrackLyrics {
+        val params = listOf("id" to trackId)
+        val response = try {
+            requestJson("getLyricsBySongId", params + ("enhanced" to "true"), beforeRequest)
+        } catch (error: RemoteRequestException) {
+            when (error.status) {
+                400 -> lyricsRequest("getLyricsBySongId", params, beforeRequest)
+                404, 405, 501 -> null
+                else -> throw error
+            }
+        }
+        val structured = response
+            ?.optJSONObject("lyricsList")?.optJSONArray("structuredLyrics")
+        var plain: TrackLyrics? = null
+        for (index in 0 until (structured?.length() ?: 0)) {
+            val entry = structured?.optJSONObject(index) ?: continue
+            if (entry.optString("kind", "main") != "main") continue
+            val lines = entry.optJSONArray("line") ?: continue
+            val offset = entry.optLong("offset")
+            val cues = entry.optJSONArray("cueLine")
+            val cuesByLine = (0 until (cues?.length() ?: 0))
+                .mapNotNull { cues?.optJSONObject(it) }
+                .groupBy { it.optInt("index", -1) }
+            val text = mutableListOf<String>()
+            val timed = mutableListOf<LyricLine>()
+            for (lineIndex in 0 until lines.length()) {
+                val line = lines.optJSONObject(lineIndex) ?: continue
+                val value = line.optString("value")
+                text += value
+                val start = line.optLong("start", -1L)
+                if (start >= 0L) {
+                    val end = line.optLong("end", -1L).takeIf { it > start }
+                    timed += LyricLine(
+                        value,
+                        (start - offset).coerceAtLeast(0L),
+                        end?.let { (it - offset).coerceAtLeast(0L) },
+                        parseLyricCues(value, offset, cuesByLine[lineIndex].orEmpty()),
+                    )
+                }
+            }
+            if (entry.optBoolean("synced") && timed.any { it.text.isNotBlank() }) {
+                return TrackLyrics(lines = timed.sortedBy { it.startMs })
+            }
+            if (plain == null && text.any { it.isNotBlank() }) {
+                plain = TrackLyrics(plainText = text.joinToString("\n"))
+            }
+        }
+        if (plain != null) return plain
+        if (title.isNullOrBlank()) return TrackLyrics.Unavailable
+        val query = buildList {
+            if (!artist.isNullOrBlank()) add("artist" to artist)
+            add("title" to title)
+        }
+        val legacy = lyricsRequest("getLyrics", query, beforeRequest)?.optJSONObject("lyrics")
+        val text = legacy?.lyricText("value") ?: legacy?.lyricText("$")
+        return if (text == null) TrackLyrics.Unavailable else TrackLyrics(plainText = text)
+    }
+
+    private fun parseLyricCues(
+        text: String,
+        offset: Long,
+        cueLines: List<JSONObject>,
+    ): List<LyricWord> = buildList {
+        var from = 0
+        for (cueLine in cueLines) {
+            val value = cueLine.optString("value")
+            if (value.isEmpty()) continue
+            val textStart = text.indexOf(value, from)
+            if (textStart < 0) continue
+            val cues = cueLine.optJSONArray("cue") ?: continue
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            for (index in 0 until cues.length()) {
+                val cue = cues.optJSONObject(index) ?: continue
+                val first = cue.optInt("byteStart", -1)
+                val last = cue.optInt("byteEnd", -1)
+                val token = cue.optString("value")
+                val start = cue.optLong("start", -1L)
+                if (first !in bytes.indices || last !in first..bytes.lastIndex ||
+                    token.isEmpty() || start < 0L ||
+                    bytes.decodeToString(first, last + 1) != token
+                ) continue
+                val startOffset = textStart + bytes.decodeToString(endIndex = first).length
+                val end = cue.optLong("end", -1L).takeIf { it > start }
+                add(
+                    LyricWord(
+                        startOffset,
+                        startOffset + token.length,
+                        (start - offset).coerceAtLeast(0L),
+                        end?.let { (it - offset).coerceAtLeast(0L) },
+                    )
+                )
+            }
+            from = textStart + value.length
+        }
+    }.sortedBy { it.textStart }
+
+    private fun lyricsRequest(
+        method: String,
+        params: List<Pair<String, String>>,
+        beforeRequest: () -> Unit,
+    ): JSONObject? = try {
+        requestJson(method, params, beforeRequest)
+    } catch (error: RemoteRequestException) {
+        if (error.status in setOf(400, 404, 405, 501)) null else throw error
+    }
+
     override fun openDownload(trackId: String): RemoteLibraryDownload {
         val connection =
             try {
@@ -289,6 +405,7 @@ class SubsonicClient(
     private fun requestJson(
         method: String,
         extraParams: List<Pair<String, String>> = emptyList(),
+        beforeRequest: (() -> Unit)? = null,
     ): JSONObject {
         repeat(2) { attempt ->
             transport.checkNotCancelled()
@@ -297,6 +414,7 @@ class SubsonicClient(
             transport.track(connection)
             val raw =
                 try {
+                    beforeRequest?.invoke()
                     connection.connect()
                     transport.checkResponse(connection)
                     connection.inputStream.bufferedReader().use { it.readText() }

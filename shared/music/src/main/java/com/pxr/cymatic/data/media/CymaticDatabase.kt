@@ -10,15 +10,21 @@ import androidx.room.RoomDatabase
     entities = [
         AudioEntity::class,
         PlaylistEntity::class,
-        PlaylistItemEntity::class
+        PlaylistItemEntity::class,
+        TrackLyricsEntity::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 2, to = 3)],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
     exportSchema = true
 )
 abstract class CymaticDatabase : RoomDatabase() {
     abstract fun audioDao(): AudioDao
     abstract fun playlistDao(): PlaylistDao
+    internal abstract fun trackLyricsDao(): TrackLyricsDao
 
     companion object {
         @Volatile
