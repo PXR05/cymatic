@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxr.cymatic.R
+import com.pxr.cymatic.ui.theme.pixelFontForText
 
 @Composable
 internal fun WheelPlaybackBar(title: String?, isPlaying: Boolean, onNowPlaying: () -> Unit) {
@@ -45,6 +46,7 @@ internal fun WheelPlaybackBar(title: String?, isPlaying: Boolean, onNowPlaying: 
         }
         Text(
             text = title ?: "Choose something to play",
+            fontFamily = pixelFontForText(title),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.secondary,
             maxLines = 1,

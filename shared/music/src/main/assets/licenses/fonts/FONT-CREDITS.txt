@@ -18,13 +18,12 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org
 
-# LanaPixel
+# Fusion Pixel Font
 
-https://opengameart.org/content/lanapixel-localization-friendly-pixel-font
+https://github.com/TakWolf/fusion-pixel-font
 
-LanaPixel font (c) 2020, eishiya (https://mastodon.art/@eishiya)
-with Reserved Font Name LanaPixel.
+Copyright (c) 2022, TakWolf (https://takwolf.com).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://openfontlicense.org

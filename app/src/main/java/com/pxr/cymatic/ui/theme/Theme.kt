@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import com.pxr.cymatic.data.model.CjkFontVariant
 
 private val LightColorScheme =
     lightColorScheme(
@@ -46,6 +48,7 @@ private val DarkColorScheme =
 @Composable
 fun CymaticTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    preferredCjkFont: CjkFontVariant? = null,
     content: @Composable () -> Unit,
 ) {
     val colorScheme =
@@ -54,9 +57,10 @@ fun CymaticTheme(
             else -> LightColorScheme
         }
 
+    val font = defaultPixelFont(preferredCjkFont)
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = remember(font) { pixelTypography(font) },
         content = content,
     )
 }

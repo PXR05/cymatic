@@ -21,9 +21,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.pxr.cymatic.data.store.SettingsStore
-import com.pxr.cymatic.data.store.currentInterfaceSettings
-import com.pxr.cymatic.data.store.interfaceSettingsFlow
 import com.pxr.cymatic.setup.MusicSetupScreen
 import com.pxr.cymatic.setup.MusicSetupStep
 import com.pxr.cymatic.setup.MusicSetupViewModel
@@ -50,10 +47,7 @@ fun WheelPlayer(
     val setupState by setup.state.collectAsState()
     val settingUp = setupState.step != MusicSetupStep.COMPLETE
     val controller = LocalMediaController.current
-    val settings by
-    SettingsStore.interfaceSettingsFlow.collectAsState(
-        initial = SettingsStore.currentInterfaceSettings
-    )
+    val settings = LocalInterfaceSettings.current
     val battery = rememberBatteryState()
     val wheel = remember { WheelNavigation() }
     val state =
@@ -87,7 +81,6 @@ fun WheelPlayer(
     Surface(Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalWheelNavigation provides wheel,
-            LocalInterfaceSettings provides settings,
             LocalScreenHeaderStatus provides { BatteryIndicator(battery) },
         ) {
             WheelPlayerLayout(

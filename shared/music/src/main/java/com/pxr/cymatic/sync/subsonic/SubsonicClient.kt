@@ -214,6 +214,7 @@ class SubsonicClient(
             val entry = structured?.optJSONObject(index) ?: continue
             if (entry.optString("kind", "main") != "main") continue
             val lines = entry.optJSONArray("line") ?: continue
+            val language = entry.lyricText("lang")?.trim()
             val offset = entry.optLong("offset")
             val cues = entry.optJSONArray("cueLine")
             val cuesByLine = (0 until (cues?.length() ?: 0))
@@ -237,10 +238,10 @@ class SubsonicClient(
                 }
             }
             if (entry.optBoolean("synced") && timed.any { it.text.isNotBlank() }) {
-                return TrackLyrics(lines = timed.sortedBy { it.startMs })
+                return TrackLyrics(lines = timed.sortedBy { it.startMs }, languageTag = language)
             }
             if (plain == null && text.any { it.isNotBlank() }) {
-                plain = TrackLyrics(plainText = text.joinToString("\n"))
+                plain = TrackLyrics(plainText = text.joinToString("\n"), languageTag = language)
             }
         }
         if (plain != null) return plain

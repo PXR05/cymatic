@@ -84,6 +84,15 @@ class LicenseCatalog(private val assets: AssetManager) {
                 listOf(
                     LicenseEntry("License text", listOf("licenses/fonts/Shared-OFL.txt")),
                     LicenseEntry("Fonts & credits", listOf("licenses/fonts/FONT-CREDITS.txt")),
+                    LicenseEntry(
+                        "Fusion Pixel and upstream fonts",
+                        listOf(
+                            "licenses/fonts/FusionPixel-OFL.txt",
+                            "licenses/fonts/FusionPixel-ArkPixel-OFL.txt",
+                            "licenses/fonts/FusionPixel-Cubic11-NOTICES.txt",
+                            "licenses/fonts/FusionPixel-Galmuri-OFL.txt",
+                        ),
+                    ),
                 )
 
             LicenseGroup.OTHER ->

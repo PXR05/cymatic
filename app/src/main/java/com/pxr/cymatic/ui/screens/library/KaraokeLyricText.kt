@@ -13,12 +13,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.unit.sp
 import com.pxr.cymatic.sync.LyricLine
 import com.pxr.cymatic.sync.LyricWord
+
+private val cjkLyricRuns = Regex("""[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+""")
+
+@Composable
+internal fun rememberSpacedLyrics(text: String): AnnotatedString = remember(text) {
+    buildAnnotatedString {
+        append(text)
+        val spacing = SpanStyle(letterSpacing = 1.sp)
+        for (run in cjkLyricRuns.findAll(text)) {
+            addStyle(spacing, run.range.first, run.range.last + 1)
+        }
+    }
+}
 
 @Composable
 internal fun KaraokeLyricText(
@@ -57,7 +74,7 @@ internal fun KaraokeLyricText(
         }
     }
     Text(
-        text = line.text,
+        text = rememberSpacedLyrics(line.text),
         style = style,
         color = color,
         modifier = if (line.words.isEmpty()) modifier else modifier.then(karaoke),

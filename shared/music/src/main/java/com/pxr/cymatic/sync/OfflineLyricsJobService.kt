@@ -50,11 +50,9 @@ class OfflineLyricsJobService : JobService() {
 
     private suspend fun downloadPending(): Boolean {
         val context = applicationContext
-        val enabled = RemoteSourceRegistry.all(context)
-            .filter { it.enabled && SyncCredentialStore.has(context, it.id) }
-            .mapTo(mutableSetOf()) { it.id }
-        val tracks = CymaticDatabase.getInstance(context).trackLyricsDao()
-            .pendingDownloads(LibraryLyrics.TIMING_VERSION)
+        val sources = eligibleSources(context)
+        val enabled = sources.mapTo(mutableSetOf()) { it.id }
+        val tracks = pendingDownloads(context, sources)
         var retry = false
         for (track in tracks) {
             val sourceId = track.sourceId ?: continue
@@ -87,12 +85,23 @@ class OfflineLyricsJobService : JobService() {
         internal suspend fun resumeDownloads(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (scheduler.getPendingJob(JOB_ID) == null &&
-                CymaticDatabase.getInstance(context).trackLyricsDao()
-                    .pendingDownloads(LibraryLyrics.TIMING_VERSION).isNotEmpty()
+                pendingDownloads(context, eligibleSources(context)).isNotEmpty()
             ) {
                 schedule(context)
             }
         }
+
+        private suspend fun eligibleSources(context: Context): List<RemoteSourceConfig> =
+            RemoteSourceRegistry.all(context)
+                .filter { it.enabled && SyncCredentialStore.has(context, it.id) }
+
+        private suspend fun pendingDownloads(context: Context, sources: List<RemoteSourceConfig>) =
+            CymaticDatabase.getInstance(context).trackLyricsDao().pendingDownloads(
+                LibraryLyrics.TIMING_VERSION,
+                sources.filter { RemoteProvider.from(it.provider) == RemoteProvider.SUBSONIC }
+                    .map { it.id },
+                LibraryLyrics.LANGUAGE_VERSION,
+            )
 
         internal fun schedule(context: Context) {
             val info = JobInfo.Builder(

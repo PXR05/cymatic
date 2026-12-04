@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -166,7 +165,7 @@ private fun NowPlayingLyrics(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -194,7 +193,11 @@ private fun NowPlayingLyrics(
                     )
                 }
             }
-            LyricsModeButton(fromLyrics = true, inputEnabled = inputEnabled, onClick = onExitLyrics)
+            LyricsModeButton(
+                fromLyrics = true,
+                inputEnabled = inputEnabled,
+                onClick = onExitLyrics,
+            )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Box(Modifier
@@ -205,6 +208,7 @@ private fun NowPlayingLyrics(
                     mediaId = mediaId,
                     positionMs = playback.currentPositionMs,
                     durationMs = playback.durationMs,
+                    isPlaying = playback.isPlaying,
                     inputEnabled = inputEnabled,
                     onExitLyrics = onExitLyrics,
                     onSeek = onSeek,
@@ -223,7 +227,6 @@ private fun LyricsModeButton(
     val colors = MaterialTheme.colorScheme
     Box(
         Modifier
-            .offset(y = if (fromLyrics) (-8).dp else 0.dp)
             .size(28.dp)
             .background(if (fromLyrics) colors.surfaceVariant else colors.onBackground)
             .clickable(enabled = inputEnabled, role = Role.Button, onClick = onClick),

@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxr.cymatic.ui.locals.LocalInterfaceSettings
+import com.pxr.cymatic.ui.theme.pixelFontForText
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -66,6 +67,8 @@ fun ListItem(
             .copy(
                 fontSize = 16.sp,
                 letterSpacing = if (isLabelCJK) 2.sp else 0.sp,
+                fontFamily = labelStyle.fontFamily ?: pixelFontForText(label)
+                    ?: MaterialTheme.typography.bodyLarge.fontFamily,
             )
     val subLabelFontStyle =
         MaterialTheme.typography.bodyMedium
@@ -73,6 +76,8 @@ fun ListItem(
             .copy(
                 fontSize = 12.sp,
                 letterSpacing = if (isSubLabelCJK) 1.5.sp else 0.sp,
+                fontFamily = subLabelStyle.fontFamily ?: pixelFontForText(subLabel)
+                    ?: MaterialTheme.typography.bodyMedium.fontFamily,
             )
     val trailingFontStyle =
         MaterialTheme.typography.bodyMedium

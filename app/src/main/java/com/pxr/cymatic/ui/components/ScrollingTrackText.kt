@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.pxr.cymatic.ui.locals.LocalInterfaceSettings
+import com.pxr.cymatic.ui.theme.pixelFontForText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
@@ -46,11 +47,13 @@ fun ScrollingTrackText(
     val density = LocalDensity.current
     val settings = LocalInterfaceSettings.current
     val measurer = rememberTextMeasurer()
+    val baseStyle = MaterialTheme.typography.bodyLarge
     val style =
-        MaterialTheme.typography.bodyLarge.copy(
+        baseStyle.copy(
             fontSize = fontSize,
             lineHeight = lineHeight,
             fontWeight = fontWeight,
+            fontFamily = pixelFontForText(text) ?: baseStyle.fontFamily,
             color = color,
         )
     BoxWithConstraints(

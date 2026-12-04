@@ -12,6 +12,7 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +27,11 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.pxr.cymatic.audio.usb.UsbConnectionManager
 import com.pxr.cymatic.audio.usb.UsbPlaybackState
 import com.pxr.cymatic.audio.usb.UsbVolumeState
+import com.pxr.cymatic.data.store.SettingsStore
+import com.pxr.cymatic.data.store.currentInterfaceSettings
+import com.pxr.cymatic.data.store.interfaceSettingsFlow
 import com.pxr.cymatic.ui.components.screen.HeaderClockProvider
+import com.pxr.cymatic.ui.locals.LocalInterfaceSettings
 import com.pxr.cymatic.ui.locals.LocalMediaController
 import com.pxr.cymatic.ui.locals.LocalNavController
 import com.pxr.cymatic.ui.theme.CymaticTheme
@@ -71,8 +76,11 @@ abstract class MusicActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            CymaticTheme {
+            val settingsFlow = remember { SettingsStore.interfaceSettingsFlow }
+            val settings by settingsFlow.collectAsState(initial = SettingsStore.currentInterfaceSettings)
+            CymaticTheme(preferredCjkFont = settings.preferredCjkFont) {
                 CompositionLocalProvider(
+                    LocalInterfaceSettings provides settings,
                     LocalMediaController provides mediaController,
                     LocalNavController provides navController,
                     com.pxr.cymatic.ui.components.screen.LocalScreenNotice provides

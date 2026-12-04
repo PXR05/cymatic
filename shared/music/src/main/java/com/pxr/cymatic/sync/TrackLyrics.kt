@@ -22,6 +22,7 @@ data class TrackLyrics(
     val lines: List<LyricLine> = emptyList(),
     val instrumental: Boolean = false,
     val attribution: String? = null,
+    val languageTag: String? = null,
 ) {
     internal fun toJson(): String =
         JSONObject()
@@ -34,6 +35,7 @@ data class TrackLyrics(
                 }
             )
             .put("plainText", plainText)
+            .put("language", languageTag)
             .put("attribution", attribution?.let { JSONObject().put("name", it) })
             .put("lines", JSONArray().apply {
                 lines.forEach { line ->
@@ -81,6 +83,7 @@ data class TrackLyrics(
                 lines = lines,
                 instrumental = status == "instrumental",
                 attribution = json.optJSONObject("attribution")?.lyricText("name"),
+                languageTag = json.lyricText("language") ?: json.lyricText("lang"),
             )
         }
 

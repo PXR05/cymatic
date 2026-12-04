@@ -41,9 +41,17 @@ internal interface TrackLyricsDao {
             AND track_lyrics.trackVersion = audio_files.date_modified
         WHERE audio_files.sourceId IS NOT NULL AND audio_files.remoteId IS NOT NULL
             AND audio_files.offlineUri IS NOT NULL
-            AND (track_lyrics.audioId IS NULL OR track_lyrics.timingVersion < :timingVersion)
+            AND (
+                track_lyrics.audioId IS NULL OR track_lyrics.timingVersion < :timingVersion
+                OR (audio_files.sourceId IN (:subsonicSourceIds)
+                    AND track_lyrics.timingVersion < :languageVersion)
+            )
         ORDER BY audio_files.id
         """
     )
-    suspend fun pendingDownloads(timingVersion: Int): List<AudioEntity>
+    suspend fun pendingDownloads(
+        timingVersion: Int,
+        subsonicSourceIds: List<String>,
+        languageVersion: Int,
+    ): List<AudioEntity>
 }

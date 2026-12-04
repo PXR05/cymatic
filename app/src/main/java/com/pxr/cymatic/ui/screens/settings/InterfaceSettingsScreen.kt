@@ -8,10 +8,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.pxr.cymatic.R
+import com.pxr.cymatic.data.model.CjkFontVariant
 import com.pxr.cymatic.data.store.ScreenAwakeMode
 import com.pxr.cymatic.data.store.SettingsStore
 import com.pxr.cymatic.data.store.setCoverVisibleByDefault
 import com.pxr.cymatic.data.store.setGesturePauseMs
+import com.pxr.cymatic.data.store.setPreferredCjkFont
 import com.pxr.cymatic.data.store.setScreenAwakeMode
 import com.pxr.cymatic.data.store.setScreenPaddingDp
 import com.pxr.cymatic.data.store.setShowIcons
@@ -64,6 +66,7 @@ internal fun InterfaceSettingsScreen(pageRoute: String = Screen.InterfaceSetting
     var number by remember { mutableStateOf<InterfaceNumberEdit?>(null) }
     var showScreenAwake by remember { mutableStateOf(false) }
     var showStandby by remember { mutableStateOf(false) }
+    var showCjkFonts by remember { mutableStateOf(false) }
 
     if (pageRoute == Screen.InterfaceSettings.route) {
         BaseScreen(title = "Interface", onBackClick = { nav.popBackStack() }) {
@@ -169,6 +172,13 @@ internal fun InterfaceSettingsScreen(pageRoute: String = Screen.InterfaceSetting
                         nav.navigate(Screen.TextScrollingSettings.route)
                     },
                     NavigationItem(
+                        "Preferred CJK font",
+                        settings.preferredCjkFont?.label ?: "Device language",
+                        icon = pixelIcon(R.drawable.ic_pixel_text),
+                    ) {
+                        showCjkFonts = true
+                    },
+                    NavigationItem(
                         "Keep screen awake",
                         settings.screenAwakeMode.label,
                         icon = pixelIcon(R.drawable.ic_pixel_sun),
@@ -227,6 +237,22 @@ internal fun InterfaceSettingsScreen(pageRoute: String = Screen.InterfaceSetting
                 )
             )
         }
+    }
+
+    if (showCjkFonts) {
+        WheelContextMenu(
+            "Preferred CJK font",
+            (listOf(null) + CjkFontVariant.entries).map { variant ->
+                NavigationItem(
+                    variant?.label ?: "Device language",
+                    checked = variant == settings.preferredCjkFont,
+                ) {
+                    scope.launch { SettingsStore.setPreferredCjkFont(variant) }
+                    showCjkFonts = false
+                }
+            },
+            { showCjkFonts = false },
+        )
     }
 
     if (showScreenAwake) {

@@ -1,8 +1,12 @@
 package com.pxr.cymatic.ui.screens.library
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -44,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -58,6 +63,7 @@ import com.pxr.cymatic.ui.components.common.LocalWheelNavigation
 import com.pxr.cymatic.ui.components.common.LocalWheelOverlay
 import com.pxr.cymatic.ui.components.common.ReadingContent
 import com.pxr.cymatic.ui.components.common.WheelActions
+import com.pxr.cymatic.ui.theme.pixelFontForText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -68,6 +74,7 @@ internal fun LyricsContent(
     mediaId: Long?,
     positionMs: Long,
     durationMs: Long?,
+    isPlaying: Boolean,
     inputEnabled: Boolean,
     onExitLyrics: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -85,10 +92,14 @@ internal fun LyricsContent(
     }
 
     val lyrics = result?.getOrNull()
+    val lyricsText = remember(lyrics) {
+        lyrics?.plainText ?: lyrics?.lines?.joinToString("\n") { it.text }
+    }
+    val lyricsFont = pixelFontForText(lyricsText, lyrics?.languageTag)
     val lines =
         remember(lyrics, durationMs) { lyrics?.lines.orEmpty().withInstrumentalGaps(durationMs) }
     if (lyrics != null && !lyrics.instrumental && lines.isNotEmpty()) {
-        TimedLyricsContent(lyrics, lines, positionMs, inputEnabled, onSeek)
+        TimedLyricsContent(lyrics, lines, positionMs, lyricsFont, isPlaying, inputEnabled, onSeek)
         return
     }
 
@@ -103,7 +114,7 @@ internal fun LyricsContent(
 
         else -> ReadingContent(onExitLyrics, wheelEnabled = inputEnabled) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(plainText)
+                Text(rememberSpacedLyrics(plainText), fontFamily = lyricsFont)
                 lyrics.attribution?.let { LyricsAttribution(it) }
             }
         }
@@ -147,6 +158,8 @@ private fun TimedLyricsContent(
     lyrics: TrackLyrics,
     lines: List<LyricLine>,
     positionMs: Long,
+    lyricsFont: FontFamily?,
+    isPlaying: Boolean,
     inputEnabled: Boolean,
     onSeek: (Long) -> Unit,
 ) {
@@ -220,7 +233,11 @@ private fun TimedLyricsContent(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val centeredIndex = if (isDragged || touchBrowsing) null else selectedIndex ?: playingIndex
         LaunchedEffect(centeredIndex, maxHeight) {
-            if (centeredIndex != null) listState.animateLyricToCenter(centeredIndex)
+            if (centeredIndex != null) {
+                val enteringGap = selectedIndex == null && seekPreview == null &&
+                    lines[centeredIndex].text.isBlank()
+                listState.animateLyricToCenter(centeredIndex, quick = enteringGap)
+            }
         }
         LazyColumn(
             state = listState,
@@ -234,6 +251,7 @@ private fun TimedLyricsContent(
                 if (line.text.isBlank()) {
                     InstrumentalGap(
                         active = index == highlightedIndex,
+                        isPlaying = isPlaying,
                         wheelSelected = index == selectedIndex,
                         inputEnabled = inputEnabled,
                         onSeek = { seek(index) },
@@ -241,6 +259,7 @@ private fun TimedLyricsContent(
                 } else {
                     TimedLyricRow(
                         line = line,
+                        lyricsFont = lyricsFont,
                         active = index == highlightedIndex,
                         past = index < highlightedIndex,
                         activePositionMs = if (index == highlightedIndex) {
@@ -262,20 +281,24 @@ private fun TimedLyricsContent(
 private val LazyListLayoutInfo.center: Float
     get() = (viewportStartOffset + viewportEndOffset) / 2f
 
-private suspend fun LazyListState.animateLyricToCenter(index: Int) {
+private suspend fun LazyListState.animateLyricToCenter(index: Int, quick: Boolean) {
     snapshotFlow { layoutInfo.totalItemsCount }.first { it > index }
-    if (layoutInfo.visibleItemsInfo.none { it.index == index }) animateScrollToItem(index)
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) {
+        if (quick) scrollToItem(index) else animateScrollToItem(index)
+    }
     val layout = layoutInfo
     val item = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return
     val delta = item.offset + item.size / 2f - layout.center
     if (abs(delta) > 0.5f) {
-        animateScrollBy(delta, spring(stiffness = Spring.StiffnessMediumLow * 1.25f))
+        val stiffness = if (quick) Spring.StiffnessMedium else Spring.StiffnessMediumLow * 1.25f
+        animateScrollBy(delta, spring(stiffness = stiffness))
     }
 }
 
 @Composable
 private fun TimedLyricRow(
     line: LyricLine,
+    lyricsFont: FontFamily?,
     active: Boolean,
     past: Boolean,
     activePositionMs: Long?,
@@ -299,14 +322,17 @@ private fun TimedLyricRow(
         label = "Lyric color",
     )
     val startEdge = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 0f else 1f
+    val style = MaterialTheme.typography.headlineSmall
     KaraokeLyricText(
         line = line,
         positionMs = activePositionMs,
         color = color,
         highlightColor = colors.primary,
-        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        style = style.copy(
+            fontFamily = lyricsFont ?: pixelFontForText(line.text) ?: style.fontFamily,
+            fontWeight = FontWeight.Bold,
+        ),
         modifier = seekableLyricRow(active, wheelSelected, inputEnabled, "Seek to lyric", onSeek)
-            // The row keeps its measured height as emphasis moves between lines.
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -333,10 +359,19 @@ private fun CenteredLyricsMessage(message: String) {
 @Composable
 private fun InstrumentalGap(
     active: Boolean,
+    isPlaying: Boolean,
     wheelSelected: Boolean,
     inputEnabled: Boolean,
     onSeek: () -> Unit,
 ) {
+    val lift = if (active && isPlaying && inputEnabled) {
+        rememberInfiniteTransition(label = "Instrumental note").animateFloat(
+            initialValue = 0f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(tween(460), RepeatMode.Reverse),
+            label = "Note lift",
+        )
+    } else null
     val color by animateColorAsState(
         if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
         tween(LyricEmphasisDurationMs),
@@ -352,8 +387,11 @@ private fun InstrumentalGap(
         )
     ) {
         PixelIcon(
-            resId = R.drawable.ic_pixel_music_note,
+            resId = R.drawable.ic_pixel_music_note_filled,
             contentDescription = "Instrumental break",
+            modifier = if (lift == null) Modifier else Modifier.graphicsLayer {
+                translationY = -lift.value.dp.toPx()
+            },
             size = 28.dp,
             tint = color,
         )

@@ -18,6 +18,7 @@ import java.io.IOException
 
 object LibraryLyrics {
     internal const val TIMING_VERSION = 1
+    internal const val LANGUAGE_VERSION = 2
     private val requests = Mutex()
     private val pacer = LyricsRequestPacer(SystemClock::elapsedRealtime, Thread::sleep)
 
@@ -39,7 +40,7 @@ object LibraryLyrics {
             val lyricsDao = database.trackLyricsDao()
             val initial = audioDao.getAudio(audioId) ?: return@withContext unavailable(refetch)
             val cached = if (refetch) null else lyricsDao.get(audioId, initial.dateModified)
-            if (cached != null && (cached.timingVersion >= TIMING_VERSION ||
+            if (cached != null && (cached.isCurrent(context, initial.sourceId) ||
                         (!offlineOnly && context.getSystemService(ConnectivityManager::class.java)
                             ?.activeNetwork == null))
             ) {
@@ -51,7 +52,7 @@ object LibraryLyrics {
                     val sourceId = track.sourceId ?: return@withLock unavailable(refetch)
                     val remoteId = track.remoteId ?: return@withLock unavailable(refetch)
                     val saved = if (refetch) null else lyricsDao.get(audioId, track.dateModified)
-                    if (saved != null && saved.timingVersion >= TIMING_VERSION) {
+                    if (saved != null && saved.isCurrent(context, sourceId)) {
                         return@withLock saved.decode()
                     }
                     if (offlineOnly && track.offlineUri == null) return@withLock TrackLyrics.Unavailable
@@ -82,7 +83,7 @@ object LibraryLyrics {
                                     audioId,
                                     track.dateModified,
                                     upgraded.toJson(),
-                                    TIMING_VERSION
+                                    LANGUAGE_VERSION
                                 )
                             )
                         }
@@ -99,6 +100,16 @@ object LibraryLyrics {
 
     private fun TrackLyricsEntity.decode(): TrackLyrics =
         TrackLyrics.fromJson(JSONObject(payload))
+
+    private suspend fun TrackLyricsEntity.isCurrent(context: Context, sourceId: String?): Boolean =
+        when {
+            timingVersion >= LANGUAGE_VERSION -> true
+            timingVersion < TIMING_VERSION -> false
+            else -> {
+                val provider = sourceId?.let { RemoteSourceRegistry.get(it, context)?.provider }
+                provider?.let(RemoteProvider::from) != RemoteProvider.SUBSONIC
+            }
+        }
 
     private fun unavailable(refetch: Boolean): TrackLyrics {
         if (refetch) throw IOException("The lyrics source is unavailable")

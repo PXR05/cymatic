@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.pxr.cymatic.data.model.CjkFontVariant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -25,7 +26,8 @@ data class InterfaceSettings(
     val screenAwakeMode: ScreenAwakeMode = ScreenAwakeMode.NEVER,
     val standbyTimeoutMs: Long = 0L,
     val screenPaddingDp: Float = 18f,
-    val showIcons: Boolean = true,
+    val showIcons: Boolean = false,
+    val preferredCjkFont: CjkFontVariant? = null,
 )
 
 private val GesturePauseKey = longPreferencesKey("WHEEL_GESTURE_PAUSE_MS")
@@ -38,6 +40,7 @@ private val ScreenAwakeKey = stringPreferencesKey("INTERFACE_SCREEN_AWAKE_MODE")
 private val StandbyTimeoutKey = longPreferencesKey("INTERFACE_STANDBY_TIMEOUT_MS")
 private val ScreenPaddingKey = floatPreferencesKey("WHEEL_SCREEN_PADDING_DP")
 private val ShowIconsKey = booleanPreferencesKey("INTERFACE_SHOW_ICONS")
+private val PreferredCjkFontKey = stringPreferencesKey("INTERFACE_PREFERRED_CJK_FONT")
 
 private fun readInterfaceSettings(prefs: Preferences?): InterfaceSettings {
     val defaults = InterfaceSettings()
@@ -61,6 +64,7 @@ private fun readInterfaceSettings(prefs: Preferences?): InterfaceSettings {
         screenPaddingDp =
             (prefs?.get(ScreenPaddingKey) ?: defaults.screenPaddingDp).coerceIn(0f, 48f),
         showIcons = prefs?.get(ShowIconsKey) ?: defaults.showIcons,
+        preferredCjkFont = CjkFontVariant.fromPreference(prefs?.get(PreferredCjkFontKey)),
     )
 }
 
@@ -100,6 +104,13 @@ suspend fun SettingsStore.setCoverVisibleByDefault(value: Boolean) {
 
 suspend fun SettingsStore.setShowIcons(value: Boolean) {
     store.edit { it[ShowIconsKey] = value }
+}
+
+suspend fun SettingsStore.setPreferredCjkFont(value: CjkFontVariant?) {
+    store.edit { prefs ->
+        if (value == null) prefs.remove(PreferredCjkFontKey)
+        else prefs[PreferredCjkFontKey] = value.name
+    }
 }
 
 suspend fun SettingsStore.setScreenAwakeMode(value: ScreenAwakeMode) {

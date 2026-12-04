@@ -24,6 +24,7 @@ import com.pxr.cymatic.data.model.AudioFile
 import com.pxr.cymatic.playback.formatSampleRate
 import com.pxr.cymatic.ui.components.common.ReadingScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
+import com.pxr.cymatic.ui.theme.pixelFontForText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -116,6 +117,7 @@ private fun InfoItem(
         )
         Text(
             text = value,
+            fontFamily = pixelFontForText(value),
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 14.sp,
             letterSpacing = letterSpacing,
