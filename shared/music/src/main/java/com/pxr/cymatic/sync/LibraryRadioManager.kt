@@ -366,10 +366,13 @@ object LibraryRadioManager {
                 client.getRadioTracks(remoteId, requestLimit)
             } catch (error: Throwable) {
                 val message =
-                    if (provider.radioSupport == RadioSupport.EMBEDDINGS) {
-                        "Track not analyzed for radio yet · connect to sync"
-                    } else {
-                        "Radio unavailable · ${connectionError(error, provider)}"
+                    when {
+                        error is UnsupportedOperationException ->
+                            error.message ?: "Radio is disabled by the server"
+                        provider.radioSupport == RadioSupport.EMBEDDINGS ->
+                            "Track not analyzed for radio yet · connect to sync"
+                        else ->
+                            "Radio unavailable · ${connectionError(error, provider)}"
                     }
                 return RadioBuildResult.Failed(message)
             }

@@ -90,6 +90,7 @@ class RemoteSourceConnector(
                     }
 
                     var matchedUrl: String? = null
+                    var capExtras: Map<String, String> = emptyMap()
                     var lastError: Throwable? = null
                     for ((index, candidate) in candidateUrls.withIndex()) {
                         val client = AudioStreamClient(candidate, resolvedAccount, secret)
@@ -97,6 +98,7 @@ class RemoteSourceConnector(
                         try {
                             if (cancelled.get()) throw SyncCancelledException()
                             client.authenticate()
+                            capExtras = runCatching { client.refreshCapabilities().toExtras() }.getOrDefault(emptyMap())
                             currentCoroutineContext().ensureActive()
                             if (cancelled.get()) throw SyncCancelledException()
                             matchedUrl = candidate
@@ -130,7 +132,7 @@ class RemoteSourceConnector(
                                     input.provider.value
                                 )
                             }
-                    extras = emptyMap()
+                    extras = capExtras
                 }
 
                 RemoteProvider.SUBSONIC -> {

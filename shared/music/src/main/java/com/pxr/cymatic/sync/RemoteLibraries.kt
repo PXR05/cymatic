@@ -57,7 +57,12 @@ object RemoteLibraries {
                 val password =
                     creds?.password
                         ?: throw IllegalStateException("Sign in to $label first")
-                AudioStreamClient(source.address, source.account, password)
+                AudioStreamClient(
+                    source.address,
+                    source.account,
+                    password,
+                    AudioStreamCapabilities.fromExtras(source.extras),
+                )
             }
 
             RemoteProvider.SUBSONIC -> {

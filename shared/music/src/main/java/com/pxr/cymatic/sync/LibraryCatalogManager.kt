@@ -77,6 +77,14 @@ object LibraryCatalogManager {
                         val connection =
                             RemoteLibraries.client(application, source, ClientPurpose.CATALOG)
                         client.set(connection)
+                        if (connection is AudioStreamClient) {
+                            val nextCaps = runCatching { connection.refreshCapabilities() }.getOrNull()
+                            if (nextCaps != null && nextCaps != AudioStreamCapabilities.fromExtras(source.extras)) {
+                                RemoteSourceRegistry.update(source.id, invalidateClient = true) { cfg ->
+                                    cfg.copy(extras = cfg.extras + nextCaps.toExtras())
+                                }
+                            }
+                        }
                         val catalog =
                             RemoteLibraries.catalogRepository(application)
                                 .refresh(source, connection) {
