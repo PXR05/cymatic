@@ -1,6 +1,7 @@
 package com.pxr.cymatic.ui.screens.settings.sync
 
 import android.provider.DocumentsContract
+import com.pxr.cymatic.sync.AudioStreamCapabilities
 import com.pxr.cymatic.sync.CatalogProgress
 import com.pxr.cymatic.sync.RemoteCatalog
 import com.pxr.cymatic.sync.RemoteProvider
@@ -35,10 +36,14 @@ internal data class RemoteSourceSummary(
     val providerLabel: String
         get() = RemoteProvider.from(config.provider)?.label ?: config.provider
 
+    val compatibilityError: String?
+        get() = config.extras[AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR]?.takeIf { it.isNotBlank() }
+
     val statusText: String
         get() =
             when {
                 !config.enabled -> "Disabled"
+                compatibilityError != null -> "Version mismatch"
                 !hasCredentials || config.lastError == "auth" -> "Sign in required"
                 config.lastError == "unreachable" -> "Unreachable"
                 catalog != null -> "${catalog.tracks.size} songs"
@@ -49,6 +54,7 @@ internal data class RemoteSourceSummary(
         get() =
             when {
                 !config.enabled -> "$providerLabel · Disabled"
+                compatibilityError != null -> "$providerLabel · Version mismatch"
                 !hasCredentials || config.lastError == "auth" -> "$providerLabel · Sign in required"
                 config.lastError == "unreachable" -> "$providerLabel · Unreachable"
                 else -> providerLabel

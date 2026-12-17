@@ -97,6 +97,9 @@ class RemoteSourceConnector(
                         activeClient = client
                         try {
                             if (cancelled.get()) throw SyncCancelledException()
+                            runCatching { client.checkCompatibility() }.getOrNull()?.let {
+                                throw IOException(it)
+                            }
                             client.authenticate()
                             capExtras = runCatching { client.refreshCapabilities().toExtras() }.getOrDefault(emptyMap())
                             currentCoroutineContext().ensureActive()
@@ -132,7 +135,7 @@ class RemoteSourceConnector(
                                     input.provider.value
                                 )
                             }
-                    extras = capExtras
+                    extras = (existing?.extras.orEmpty() - AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR) + capExtras
                 }
 
                 RemoteProvider.SUBSONIC -> {

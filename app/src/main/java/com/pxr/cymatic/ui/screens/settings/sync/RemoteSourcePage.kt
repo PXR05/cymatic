@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.pxr.cymatic.R
+import com.pxr.cymatic.sync.AudioStreamCapabilities
 import com.pxr.cymatic.sync.SyncContentMode
 import com.pxr.cymatic.ui.components.common.WheelContextMenu
 import com.pxr.cymatic.ui.components.list.NavigationItem
@@ -41,6 +42,19 @@ internal fun RemoteSourcePage(
                 if (state.loading) {
                     add(SyncSetting("Loading…", enabled = false))
                 } else {
+                    val compatError =
+                        state.config?.extras?.get(AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR)
+                            ?.takeIf { it.isNotBlank() }
+                    if (compatError != null) {
+                        add(
+                            SyncSetting(
+                                title = "Version mismatch",
+                                detail = compatError,
+                                enabled = false,
+                                icon = pixelIcon(R.drawable.ic_pixel_warning),
+                            )
+                        )
+                    }
                     add(
                         SyncSetting(
                             title = if (state.connected) "Connection" else "Sign in",

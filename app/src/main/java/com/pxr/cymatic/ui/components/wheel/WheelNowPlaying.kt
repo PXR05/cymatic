@@ -1,5 +1,6 @@
 package com.pxr.cymatic.ui.components.wheel
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,15 +28,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +50,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pxr.cymatic.R
 import com.pxr.cymatic.data.library.artistDisplayTextOrNull
+import com.pxr.cymatic.data.media.AudioRepository
 import com.pxr.cymatic.data.model.AudioMetadata
+import com.pxr.cymatic.data.store.RemoteSourceRegistry
 import com.pxr.cymatic.playback.toAudioMetadata
+import com.pxr.cymatic.sync.AudioStreamCapabilities
 import com.pxr.cymatic.ui.components.PixelIcon
 import com.pxr.cymatic.ui.components.ScrollingTrackText
 import com.pxr.cymatic.ui.components.screen.WheelScreenHeader
@@ -70,6 +79,23 @@ internal fun WheelNowPlaying(
 ) {
     val metadata =
         playback.metadata ?: LocalMediaController.current?.currentMediaItem?.toAudioMetadata()
+    val context = LocalContext.current
+    val currentMediaId = playback.currentMediaId?.toLongOrNull()
+    val currentSourceId by produceState<String?>(null, currentMediaId) {
+        value = currentMediaId?.let {
+            AudioRepository.getInstance(context).getAudioByIds(listOf(it)).firstOrNull()?.sourceId
+        }
+    }
+    val remoteSources by RemoteSourceRegistry.sourcesFlow.collectAsState(
+        initial = RemoteSourceRegistry.currentSources,
+    )
+    val compatError = remember(currentSourceId, remoteSources) {
+        val id = currentSourceId ?: return@remember null
+        remoteSources.firstOrNull { it.id == id }
+            ?.extras
+            ?.get(AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR)
+            ?.takeIf { it.isNotBlank() }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -99,10 +125,22 @@ internal fun WheelNowPlaying(
             label = "Now Playing mode",
         ) { showLyrics ->
             if (showLyrics) {
-                NowPlayingLyrics(metadata, playback, lyricsVisible, onToggleLyrics, onSeek)
+                NowPlayingLyrics(
+                    metadata = metadata,
+                    playback = playback,
+                    compatError = compatError,
+                    inputEnabled = lyricsVisible,
+                    onExitLyrics = onToggleLyrics,
+                    onSeek = onSeek,
+                )
             } else {
                 NowPlayingTrack(
-                    playback, metadata, volume, maxVolume, coverVisible,
+                    playback = playback,
+                    metadata = metadata,
+                    compatError = compatError,
+                    volume = volume,
+                    maxVolume = maxVolume,
+                    coverVisible = coverVisible,
                     inputEnabled = !lyricsVisible,
                     onToggleCover = onToggleCover,
                     onShowLyrics = onToggleLyrics,
@@ -119,6 +157,7 @@ internal fun WheelNowPlaying(
 private fun NowPlayingTrackHeader(
     playback: PlaybackState,
     metadata: AudioMetadata?,
+    compatError: String?,
     inputEnabled: Boolean,
     onShowLyrics: () -> Unit,
 ) {
@@ -143,6 +182,9 @@ private fun NowPlayingTrackHeader(
             WheelUsbIndicator(boxed = !format.isNullOrBlank())
             if (!format.isNullOrBlank()) FormatBadge(format)
             metadata?.bitRate?.takeIf { it > 0L }?.let { FormatBadge("${it / 1000}K") }
+            if (compatError != null) {
+                CompatWarningBadge(compatError, inputEnabled)
+            }
             LyricsModeButton(
                 fromLyrics = false,
                 inputEnabled = inputEnabled,
@@ -156,6 +198,7 @@ private fun NowPlayingTrackHeader(
 private fun NowPlayingLyrics(
     metadata: AudioMetadata?,
     playback: PlaybackState,
+    compatError: String?,
     inputEnabled: Boolean,
     onExitLyrics: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -192,6 +235,9 @@ private fun NowPlayingLyrics(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
+            }
+            if (compatError != null) {
+                CompatWarningBadge(compatError, inputEnabled)
             }
             LyricsModeButton(
                 fromLyrics = true,
@@ -242,9 +288,34 @@ private fun LyricsModeButton(
 }
 
 @Composable
+private fun CompatWarningBadge(
+    message: String,
+    inputEnabled: Boolean,
+) {
+    val context = LocalContext.current
+    Box(
+        Modifier
+            .size(28.dp)
+            .background(Color(0xFFF59E0B))
+            .clickable(enabled = inputEnabled, role = Role.Button) {
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        PixelIcon(
+            resId = R.drawable.ic_pixel_warning,
+            contentDescription = message,
+            size = 16.dp,
+            tint = Color(0xFF000000),
+        )
+    }
+}
+
+@Composable
 private fun NowPlayingTrack(
     playback: PlaybackState,
     metadata: AudioMetadata?,
+    compatError: String?,
     volume: Int,
     maxVolume: Int,
     coverVisible: Boolean,
@@ -274,7 +345,7 @@ private fun NowPlayingTrack(
         val titleHeight = trackTextHeight(titleSize, titleLineHeight, 1, FontWeight.SemiBold)
         val albumHeight = trackTextHeight(12.sp, 18.sp, 1)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-            NowPlayingTrackHeader(playback, metadata, inputEnabled, onShowLyrics)
+            NowPlayingTrackHeader(playback, metadata, compatError, inputEnabled, onShowLyrics)
             Column(
                 Modifier
                     .weight(1f)

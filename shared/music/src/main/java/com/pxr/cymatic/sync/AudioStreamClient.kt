@@ -33,6 +33,7 @@ data class AudioStreamCapabilities(
         const val KEY_RADIO = "cap.radio"
         const val KEY_LYRICS = "cap.lyrics"
         const val KEY_PLAYLISTS = "cap.playlists"
+        const val KEY_COMPATIBILITY_ERROR = "compat.error"
 
         fun fromExtras(extras: Map<String, String>): AudioStreamCapabilities =
             AudioStreamCapabilities(
@@ -63,6 +64,52 @@ class AudioStreamClient(
     private val transport = HttpTransport(logTag = "LibrarySync", providerName = "AudioStream")
 
     fun authenticate() = ensureAuthenticated()
+
+    fun checkCompatibility(): String? {
+        transport.checkNotCancelled()
+        val url = URI(baseUrl).resolve(PATH_HEALTH).toASCIIString()
+        val connection =
+            try {
+                transport.open(url).apply {
+                    requestMethod = "GET"
+                    setRequestProperty(HEADER_API_VERSION, API_VERSION)
+                }
+            } catch (_: Throwable) {
+                return null
+            }
+        transport.track(connection)
+        return try {
+            connection.connect()
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(body)
+            val supported = mutableListOf<String>()
+            val supportedArr = json.optJSONArray("supportedVersions")
+            if (supportedArr != null) {
+                for (i in 0 until supportedArr.length()) {
+                    val v = (supportedArr.opt(i) as? String)?.trim().orEmpty()
+                    if (v.isNotEmpty()) supported += v
+                }
+            }
+            val apiVersion =
+                (json.opt("apiVersion") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: connection.getHeaderField(HEADER_API_VERSION)?.trim()?.takeIf { it.isNotEmpty() }
+            val status = (json.opt("status") as? String)?.trim().orEmpty()
+
+            when {
+                API_VERSION in supported || apiVersion == API_VERSION -> null
+                supported.isNotEmpty() ->
+                    "Cymatic (API $API_VERSION) is incompatible with server (supports ${supported.joinToString(", ")}) — update Cymatic"
+                status == "ok" ->
+                    "AudioStream server is outdated (API $API_VERSION required) — update the server"
+                else -> null
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            transport.release(connection)
+        }
+    }
 
     fun currentCapabilities(): AudioStreamCapabilities = capabilities
 
@@ -332,6 +379,14 @@ class AudioStreamClient(
                 connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 transport.checkResponse(connection)
                 connection.inputStream.bufferedReader().use { it.readText() }
+            } catch (error: RemoteRequestException) {
+                if (error.status == HttpURLConnection.HTTP_NOT_FOUND) {
+                    val compatError = runCatching { checkCompatibility() }.getOrNull()
+                    if (compatError != null) {
+                        throw RemoteRequestException(HttpURLConnection.HTTP_NOT_FOUND, 0L, compatError)
+                    }
+                }
+                throw error
             } finally {
                 transport.release(connection)
             }
@@ -354,6 +409,7 @@ class AudioStreamClient(
         const val API_VERSION = "v1"
         const val HEADER_API_VERSION = "X-API-Version"
 
+        private const val PATH_HEALTH = "health"
         private const val PATH_CAPABILITIES = "v1/capabilities"
         private const val PATH_AUTH_LOGIN = "v1/auth/login"
         private const val PATH_AUDIO_LIST = "v1/audio/"

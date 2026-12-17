@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -78,6 +79,22 @@ object LibraryCatalogManager {
                             RemoteLibraries.client(application, source, ClientPurpose.CATALOG)
                         client.set(connection)
                         if (connection is AudioStreamClient) {
+                            val compatError = runCatching { connection.checkCompatibility() }.getOrNull()
+                            val prevCompatError = source.extras[AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR]
+                            if (compatError != prevCompatError) {
+                                RemoteSourceRegistry.update(source.id, invalidateClient = false) { cfg ->
+                                    val updatedExtras =
+                                        if (compatError != null) {
+                                            cfg.extras + (AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR to compatError)
+                                        } else {
+                                            cfg.extras - AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR
+                                        }
+                                    cfg.copy(extras = updatedExtras)
+                                }
+                            }
+                            if (compatError != null) {
+                                throw IOException(compatError)
+                            }
                             val nextCaps = runCatching { connection.refreshCapabilities() }.getOrNull()
                             if (nextCaps != null && nextCaps != AudioStreamCapabilities.fromExtras(source.extras)) {
                                 RemoteSourceRegistry.update(source.id, invalidateClient = true) { cfg ->
