@@ -308,12 +308,12 @@
       background-size: 4px 4px;
       border: 0;
       margin: 0;
-      margin-bottom: 64px;
+      margin-bottom: 88px;
     }
 
     /* Hero */
     .hero {
-      padding-block: 56px 72px;
+      padding-block: 64px 88px;
     }
 
     .hero-grid {
@@ -443,12 +443,12 @@
 
     /* Sections */
     section {
-      padding-bottom: 64px;
+      padding-bottom: 104px;
     }
 
     .section-head {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
       margin-bottom: 28px;
@@ -568,41 +568,32 @@
     /* USB & PEQ callout */
     .dac-box {
       border: 1px solid var(--border);
-      padding: 28px;
-      display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-      gap: 32px;
-      align-items: start;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
     }
 
-    .dac-box h3 {
-      margin: 0 0 10px;
-      font-family: var(--font-pixel);
-      font-size: 16px;
-      font-weight: 400;
-      color: var(--fg-strong);
-    }
-
-    .dac-box p {
-      margin: 0 0 14px;
-      font-size: 14px;
-      color: var(--muted);
+    .signal-stage {
+      padding: 36px 32px;
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 10px 10px;
     }
 
     .signal-flow {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin: 14px 0 18px;
+      gap: 0;
+      margin: 0;
     }
 
     .signal-node {
-      border: 1px solid var(--border-strong);
-      padding: 10px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 24px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 5px;
+      gap: 10px;
       text-align: center;
       min-width: 0;
       flex: 1;
@@ -610,38 +601,57 @@
     }
 
     .signal-node.is-active {
-      background: var(--fg-strong);
-      color: var(--bg);
+      background: var(--bg);
+      border-color: var(--fg-strong);
     }
 
     .signal-node-title {
       font-family: var(--font-pixel);
-      font-size: 11px;
-      letter-spacing: 0.04em;
+      font-size: 12px;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       line-height: 1.25;
     }
 
     .signal-node-sub {
-      font-size: 10px;
-      opacity: 0.78;
-      line-height: 1.2;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
     }
 
     .signal-link {
-      flex: 0 0 18px;
-      height: 6px;
-      background-image: radial-gradient(var(--fg-strong) 1px, transparent 1px);
-      background-size: 4px 4px;
+      flex: 0 0 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--fg-strong);
+      position: relative;
+    }
+
+    .signal-link::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: 50%;
+      height: 2px;
+      background: var(--fg-strong);
+      transform: translateY(-50%);
+    }
+
+    .signal-link .px-icon {
+      position: relative;
+      background: var(--bg);
+      padding: 2px 4px;
     }
 
     .spec-list {
       list-style: none;
-      margin: 0 0 18px;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      margin: 0;
+      padding: 20px 32px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
     }
 
     .spec-list li {
@@ -656,10 +666,73 @@
       color: var(--fg-strong);
     }
 
-    .dac-heading {
+    .dac-disclosure {
+      border-top: 1px solid var(--border);
+      padding: 16px 32px;
+    }
+
+    .dac-guide-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    .dac-guide-link {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .dac-guide-link:hover {
+      color: var(--fg-strong);
+      text-decoration: underline;
+    }
+
+    .dac-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      list-style: none;
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      color: var(--fg-strong);
+      user-select: none;
+    }
+
+    .dac-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dac-summary:focus-visible {
+      outline: 2px solid var(--fg-strong);
+      outline-offset: 4px;
+    }
+
+    .dac-summary-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dac-summary::after {
+      content: "+" / "";
+      font-family: var(--font-pixel);
+      font-size: 16px;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .dac-disclosure[open] > .dac-summary::after {
+      content: "−" / "";
+    }
+
+    .dac-disclosure .dac-pills {
+      margin-top: 16px;
     }
 
     .dac-pills {
@@ -711,17 +784,23 @@
       text-decoration: underline;
     }
 
-    .footer-credits {
-      margin: 12px 0 0;
-      font-size: 11px;
-      color: var(--muted);
-    }
-
     @media (max-width: 860px) {
 
-      .hero-grid,
-      .dac-box {
+      .hero-grid {
         grid-template-columns: 1fr;
+      }
+
+      .signal-stage {
+        padding: 24px 20px;
+      }
+
+      .spec-list {
+        padding: 18px 20px;
+        grid-template-columns: 1fr;
+      }
+
+      .dac-disclosure {
+        padding: 14px 20px;
       }
 
       .hero-grid {
@@ -761,11 +840,11 @@
       }
 
       section {
-        padding-bottom: 44px;
+        padding-bottom: 72px;
       }
 
       .dither-rule {
-        margin-bottom: 44px;
+        margin-bottom: 64px;
       }
 
       .signal-flow {
@@ -774,10 +853,25 @@
       }
 
       .signal-link {
-        flex: 0 0 14px;
-        width: 6px;
-        height: 14px;
-        align-self: center;
+        flex: 0 0 40px;
+        width: auto;
+        height: 40px;
+      }
+
+      .signal-link::before {
+        inset-inline: auto;
+        inset-block: 0;
+        top: 0;
+        left: 50%;
+        width: 2px;
+        height: auto;
+        background: var(--fg-strong);
+        transform: translateX(-50%);
+      }
+
+      .signal-link .px-icon {
+        transform: rotate(90deg);
+        padding: 4px 2px;
       }
     }
   </style>
@@ -831,6 +925,10 @@
       </symbol>
       <symbol id="px-diamond" viewBox="0 0 24 24">
         <path fill-rule="evenodd" d="M12 2L22 12L12 22L2 12ZM12 5.5L5.5 12L12 18.5L18.5 12Z"/>
+      </symbol>
+      <symbol id="px-arrow-right" viewBox="0 0 24 24">
+        <path d="M4 11v2h16v-2zm12 2v2h2v-2zm-2 2v2h2v-2zm-2 2v2h2v-2zm4-6V9h2v2z"/>
+        <path d="M14 15V7h2v8zm-2 2V5h2v12z"/>
       </symbol>
     </defs>
   </svg>
@@ -968,48 +1066,52 @@
           <h2>Direct USB DAC &amp; hardware PEQ</h2>
         </div>
         <div class="dac-box">
-          <div>
-            <h3>Direct USB</h3>
-            <div class="signal-flow" role="img" aria-label="Signal path from FLAC and DSD through Cymatic Direct USB to USB DAC">
+          <div class="signal-stage">
+            <div class="signal-flow" role="img" aria-label="Signal path from FLAC, ALAC, or DSD audio file through Cymatic Direct USB (bypassing Android mixer) to USB DAC">
               <div class="signal-node">
-                <svg class="px-icon" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-music"></use></svg>
-                <span class="signal-node-title">FLAC · DSD</span>
+                <svg class="px-icon" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-music"></use></svg>
+                <span class="signal-node-title">Audio file</span>
+                <span class="signal-node-sub">FLAC · ALAC · DSD</span>
               </div>
-              <span class="signal-link" aria-hidden="true"></span>
+              <span class="signal-link" aria-hidden="true">
+                <svg class="px-icon" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-arrow-right"></use></svg>
+              </span>
               <div class="signal-node is-active">
-                <svg class="px-icon" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-diamond"></use></svg>
+                <svg class="px-icon" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-diamond"></use></svg>
                 <span class="signal-node-title">Direct USB</span>
+                <span class="signal-node-sub">Native stream + PEQ</span>
               </div>
-              <span class="signal-link" aria-hidden="true"></span>
+              <span class="signal-link" aria-hidden="true">
+                <svg class="px-icon" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-arrow-right"></use></svg>
+              </span>
               <div class="signal-node">
-                <svg class="px-icon" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-usb"></use></svg>
+                <svg class="px-icon" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-usb"></use></svg>
                 <span class="signal-node-title">USB DAC</span>
+                <span class="signal-node-sub">Bit-perfect PCM / DoP</span>
               </div>
             </div>
-            <ul class="spec-list">
-              <li>
-                <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-diamond"></use></svg>
-                <span>Direct USB status &amp; output info</span>
-              </li>
-              <li>
-                <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-waveform"></use></svg>
-                <span>DSD: Auto, PCM, or DoP</span>
-              </li>
-              <li>
-                <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-sliders"></use></svg>
-                <span>Hardware PEQ read &amp; write</span>
-              </li>
-            </ul>
-            <a class="btn btn-secondary" href="https://github.com/PXR05/cymatic/blob/main/docs/usb-audio.md">
-              <span>USB &amp; DSD guide</span>
-              <svg class="px-icon" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-external"></use></svg>
-            </a>
           </div>
-          <div>
-            <h3 class="dac-heading">
-              <svg class="px-icon" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-headphone"></use></svg>
-              <span>Hardware PEQ DACs</span>
-            </h3>
+          <ul class="spec-list">
+            <li>
+              <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-diamond"></use></svg>
+              <span>Direct USB status &amp; output info</span>
+            </li>
+            <li>
+              <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-waveform"></use></svg>
+              <span>DSD: Auto, PCM, or DoP</span>
+            </li>
+            <li>
+              <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-sliders"></use></svg>
+              <span>Hardware PEQ read &amp; write</span>
+            </li>
+          </ul>
+          <details class="dac-disclosure">
+            <summary class="dac-summary">
+              <span class="dac-summary-label">
+                <svg class="px-icon" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-headphone"></use></svg>
+                <span>Supported hardware PEQ DACs (13)</span>
+              </span>
+            </summary>
             <ul class="dac-pills">
               <li>CrinEar Protocol Max</li>
               <li>CrinEar Protocol Micro</li>
@@ -1025,7 +1127,13 @@
               <li>SnowSky Tiny A</li>
               <li>TRN Black Pearl</li>
             </ul>
-          </div>
+          </details>
+        </div>
+        <div class="dac-guide-row">
+          <a class="dac-guide-link" href="https://github.com/PXR05/cymatic/blob/main/docs/usb-audio.md">
+            <span>USB &amp; DSD guide</span>
+            <svg class="px-icon" width="12" height="12" fill="currentColor" aria-hidden="true" focusable="false"><use href="#px-external"></use></svg>
+          </a>
         </div>
       </div>
     </section>
@@ -1074,16 +1182,6 @@
           <a href="https://github.com/PXR05/cymatic/blob/main/docs/development.md">Developers</a>
         </div>
       </div>
-      <p class="footer-credits">
-        Credits: <a href="https://xiph.org/flac/">libFLAC</a>, <a href="https://github.com/macosforge/alac">Apple
-          ALAC</a>, <a href="https://github.com/Chronosauros/contour">Contour</a> (<a
-          href="https://github.com/jeromeof/devicePEQ">devicePEQ</a>, <a
-          href="https://github.com/EffectiveEquivalent/FreeDSP-Studio">FreeDSP-Studio</a>), <a
-          href="https://departuremono.com/">Departure Mono</a>, <a
-          href="https://opengameart.org/content/lanapixel-localization-friendly-pixel-font">LanaPixel</a>, <a
-          href="https://github.com/JetBrains/JetBrainsMono">JetBrains Mono</a>, <a
-          href="https://github.com/halfmage/pixelarticons">Pixelarticons</a>.
-      </p>
     </div>
   </footer>
 
