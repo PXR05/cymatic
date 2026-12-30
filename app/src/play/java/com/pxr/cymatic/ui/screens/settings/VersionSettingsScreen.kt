@@ -1,6 +1,7 @@
 package com.pxr.cymatic.ui.screens.settings
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.material3.Text
@@ -9,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pxr.cymatic.R
@@ -50,6 +52,14 @@ internal fun VersionSettingsScreen(
                         icon = pixelIcon(R.drawable.ic_pixel_check),
                         enabled = false,
                     ),
+                    NavigationItem(
+                        "GitHub",
+                        icon = pixelIcon(R.drawable.ic_pixel_github),
+                    ) {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, "https://github.com/PXR05/cymatic".toUri())
+                        )
+                    },
                 )
             )
         }
