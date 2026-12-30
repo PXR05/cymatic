@@ -9,5 +9,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+keystore.properties
 .*tmp
 __pycache__
