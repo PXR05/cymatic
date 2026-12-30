@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val keystoreProps =
+    Properties().apply {
+        val file = rootProject.file("keystore.properties")
+        if (file.exists()) file.inputStream().use(::load)
+    }
 android {
     namespace = "com.pxr.cymatic"
     ndkVersion = "29.0.14206865"
@@ -22,15 +30,19 @@ android {
             val storeFilePath =
                 System.getenv("SIGNING_STORE_FILE")
                     ?: providers.gradleProperty("SIGNING_STORE_FILE").orNull
+                    ?: keystoreProps.getProperty("ANDROID_KEYSTORE_PATH")
             val storePass =
                 System.getenv("SIGNING_STORE_PASSWORD")
                     ?: providers.gradleProperty("SIGNING_STORE_PASSWORD").orNull
+                    ?: keystoreProps.getProperty("ANDROID_KEYSTORE_PASSWORD")
             val alias =
                 System.getenv("SIGNING_KEY_ALIAS")
                     ?: providers.gradleProperty("SIGNING_KEY_ALIAS").orNull
+                    ?: keystoreProps.getProperty("ANDROID_KEY_ALIAS")
             val keyPass =
                 System.getenv("SIGNING_KEY_PASSWORD")
                     ?: providers.gradleProperty("SIGNING_KEY_PASSWORD").orNull
+                    ?: keystoreProps.getProperty("ANDROID_KEY_PASSWORD")
             if (!storeFilePath.isNullOrBlank()) {
                 val candidate = file(storeFilePath)
                 if (candidate.exists()) {
