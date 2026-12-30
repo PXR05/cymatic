@@ -1,0 +1,41 @@
+name: Export Encrypted Signing Meta
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Encrypt signing metadata
+        env:
+          ALIAS: ${{ secrets.ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          EXPORT_PASSPHRASE: ${{ secrets.EXPORT_PASSPHRASE }}
+        run: |
+          if [ -z "$EXPORT_PASSPHRASE" ]; then
+            echo "EXPORT_PASSPHRASE secret is not set." >&2
+            exit 1
+          fi
+          printf 'ALIAS=%s\nKEYSTORE_PASSWORD=%s\nKEY_PASSWORD=%s\n' \
+            "$ALIAS" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" \
+            > "${{ runner.temp }}/signing-meta.txt"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt \
+            -in "${{ runner.temp }}/signing-meta.txt" \
+            -out "${{ runner.temp }}/signing-meta.txt.enc" \
+            -pass env:EXPORT_PASSPHRASE
+
+      - name: Upload encrypted signing metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-meta-encrypted
+          path: ${{ runner.temp }}/signing-meta.txt.enc
+          retention-days: 1
+
+      - name: Clean up temp files
+        if: always()
+        run: rm -f "${{ runner.temp }}/signing-meta.txt" "${{ runner.temp }}/signing-meta.txt.enc"
