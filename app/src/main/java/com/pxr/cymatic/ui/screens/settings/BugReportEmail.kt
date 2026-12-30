@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val ReportRecipient = "pxr0@proton.me"
+private const val ReportRecipient = "google@pxr0.dev"
 private const val ReportFileName = "cymatic-bug-report.txt"
 
 internal class BugReportFileProvider : FileProvider()

@@ -14,20 +14,6 @@ internal object BackgroundPlaybackGuide {
             .getOrDefault(false)
     }
 
-    fun requestExemption(context: Context) {
-        try {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:${context.packageName}"),
-                )
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (_: Exception) {
-            openBatterySettings(context)
-        }
-    }
-
     fun openBatterySettings(context: Context) {
         runCatching {
             context.startActivity(

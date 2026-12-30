@@ -67,7 +67,7 @@ abstract class MusicActivity : ComponentActivity() {
                             try {
                                 mediaController = future.get()
                             } catch (e: Exception) {
-                                e.printStackTrace()
+                                android.util.Log.e("MusicActivity", "Failed to connect MediaController", e)
                             }
                         },
                         MoreExecutors.directExecutor(),

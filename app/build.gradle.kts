@@ -5,18 +5,58 @@ plugins {
 android {
     namespace = "com.pxr.cymatic"
     ndkVersion = "29.0.14206865"
+    flavorDimensions += "distribution"
     defaultConfig {
         applicationId = "com.pxr.cymatic"
+    }
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+        }
+        create("play") {
+            dimension = "distribution"
+        }
+    }
+    signingConfigs {
+        create("release") {
+            val storeFilePath =
+                System.getenv("SIGNING_STORE_FILE")
+                    ?: providers.gradleProperty("SIGNING_STORE_FILE").orNull
+            val storePass =
+                System.getenv("SIGNING_STORE_PASSWORD")
+                    ?: providers.gradleProperty("SIGNING_STORE_PASSWORD").orNull
+            val alias =
+                System.getenv("SIGNING_KEY_ALIAS")
+                    ?: providers.gradleProperty("SIGNING_KEY_ALIAS").orNull
+            val keyPass =
+                System.getenv("SIGNING_KEY_PASSWORD")
+                    ?: providers.gradleProperty("SIGNING_KEY_PASSWORD").orNull
+            if (!storeFilePath.isNullOrBlank()) {
+                val candidate = file(storeFilePath)
+                if (candidate.exists()) {
+                    storeFile = candidate
+                    storePassword = storePass
+                    keyAlias = alias
+                    keyPassword = keyPass
+                }
+            }
+        }
     }
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
         }
-    }
-    packaging {
-        dex.useLegacyPackaging = true
-        jniLibs.useLegacyPackaging = true
+        release {
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

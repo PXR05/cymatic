@@ -110,8 +110,7 @@ internal fun UsbSettingsScreen(
                             icon = pixelIcon(R.drawable.ic_pixel_battery),
                             key = "background-playback",
                         ) {
-                            if (batteryExempt) BackgroundPlaybackGuide.openBatterySettings(context)
-                            else BackgroundPlaybackGuide.requestExemption(context)
+                            BackgroundPlaybackGuide.openBatterySettings(context)
                         }
                     )
                     add(

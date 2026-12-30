@@ -3,8 +3,10 @@ package com.pxr.cymatic.ui.components.wheel
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.pxr.cymatic.R
 import com.pxr.cymatic.ui.components.list.NavigationItem
 import com.pxr.cymatic.ui.components.list.NavigationList
@@ -26,7 +28,12 @@ internal fun WheelBrowser(
     overlay: @Composable () -> Unit,
 ) {
     val controller = LocalMediaController.current
-    BackHandler(onBack = state::back)
+    val currentEntry by state.nav.currentBackStackEntryAsState()
+    val canGoBack =
+        state.wheel.overlay != null ||
+            state.wheel.pageBack != null ||
+            currentEntry?.destination?.route != Screen.Home.route
+    BackHandler(enabled = canGoBack, onBack = state::back)
     MusicNavHost(
         footer = {
             WheelPlaybackBar(

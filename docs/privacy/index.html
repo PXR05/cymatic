@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Privacy Policy | Cymatic</title>
+  <meta name="description" content="Privacy Policy for Cymatic, a minimal Android music player.">
+  <link rel="icon" href="../icon.png" type="image/png">
+  <link rel="preload" href="../fonts/departure-mono.otf" as="font" type="font/otf" crossorigin>
+  <style>
+    @font-face {
+      font-family: "Departure Mono";
+      src: url("../fonts/departure-mono.otf") format("opentype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      color-scheme: light dark;
+
+      --bg-light: #ffffff;
+      --bg-dark: #000000;
+      --surface-light: #f2f2f2;
+      --surface-dark: #141414;
+      --fg-light: #000000;
+      --fg-dark: #e6e6e6;
+      --fg-strong-light: #000000;
+      --fg-strong-dark: #ffffff;
+      --muted-light: #4a4a4a;
+      --muted-dark: #8c8c8c;
+      --border-light: #dedede;
+      --border-dark: #262626;
+      --dot-light: rgba(0, 0, 0, 0.18);
+      --dot-dark: rgba(255, 255, 255, 0.2);
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --fg: var(--fg-light);
+      --fg-strong: var(--fg-strong-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --dot: var(--dot-light);
+
+      --font-pixel: "Departure Mono", ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+      --max-w: 1040px;
+
+      scrollbar-color: var(--muted) var(--bg);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --fg: var(--fg-dark);
+        --fg-strong: var(--fg-strong-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --dot: var(--dot-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --fg: light-dark(var(--fg-light), var(--fg-dark));
+        --fg-strong: light-dark(var(--fg-strong-light), var(--fg-strong-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --dot: light-dark(var(--dot-light), var(--dot-dark));
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-pixel);
+      font-size: 14px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--fg-strong);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    a:focus-visible {
+      outline: 2px solid var(--fg-strong);
+      outline-offset: 3px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin-inline: auto;
+      padding-inline: 24px;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 20;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-block: 10px;
+      padding-inline: 12px 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      color: var(--fg-strong);
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--fg-strong);
+    }
+
+    .dither-rule {
+      height: 10px;
+      width: 100%;
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 4px 4px;
+      border: 0;
+      margin: 0;
+    }
+
+    .doc-content {
+      max-width: 68ch;
+      padding-block: 56px 88px;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(2rem, 4.5vw, 2.6rem);
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      color: var(--fg-strong);
+      font-weight: 400;
+    }
+
+    .lead {
+      margin: 0 0 40px;
+      color: var(--muted);
+    }
+
+    section {
+      border-top: 1px solid var(--border);
+      padding-block: 28px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--fg-strong);
+      letter-spacing: 0.02em;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    p:last-child,
+    ul:last-child {
+      margin-bottom: 0;
+    }
+
+    ul {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    code {
+      font-family: var(--font-pixel);
+      font-size: 0.92em;
+      background: var(--surface);
+      padding: 1px 5px;
+      color: var(--fg-strong);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding-block: 24px 32px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .footer-grid {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 12px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--fg-strong);
+      text-decoration: underline;
+    }
+
+    @media (max-width: 560px) {
+      .doc-content {
+        padding-block: 36px 64px;
+      }
+
+      section {
+        padding-block: 24px;
+      }
+
+      .nav-links {
+        gap: 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../">
+        <img class="brand-icon" src="../icon.png" alt="" width="36" height="36">
+        <span>CYMATIC</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../">Home</a>
+        <a href="https://github.com/PXR05/cymatic">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="doc-content">
+      <h1>Privacy Policy</h1>
+      <p class="lead">
+        Cymatic is a minimal Android music player designed to keep your listening library, playback state, and settings on your device. No ads, no analytics, no tracking.
+      </p>
+
+      <section>
+        <h2>1. Data Collection</h2>
+        <p>Cymatic does not collect, sell, rent, or share personal information with the developer or third parties.</p>
+        <ul>
+          <li>No advertising SDKs or ad identifiers.</li>
+          <li>No analytics, telemetry, or usage tracking SDKs.</li>
+          <li>No automated crash-reporting services.</li>
+          <li>No developer-operated user accounts or backend servers.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. On-Device Storage &amp; Permissions</h2>
+        <p>Cymatic requests only the permissions required for playback and device integration, processing that data locally on your device:</p>
+        <ul>
+          <li><strong>Audio &amp; storage access</strong> (<code>READ_MEDIA_AUDIO</code>, or <code>READ_EXTERNAL_STORAGE</code> on Android 12): used strictly to scan and play audio files on your device.</li>
+          <li><strong>Local database &amp; settings</strong>: indexed track metadata and playlists live in <code>audio_store.db</code>, and preferences live in <code>settings.preferences_pb</code>. Standard Android Auto Backup may back up those two files if enabled on your device.</li>
+          <li><strong>Credentials security</strong>: remote server passwords, API keys, and session tokens are encrypted with Android Keystore (<code>AES/GCM/NoPadding</code>) in device-local storage and excluded from cloud backups and device transfers.</li>
+          <li><strong>USB DAC access</strong>: used solely to detect USB audio hardware, stream PCM/DoP audio, and read/write hardware PEQ profiles when you grant USB permission.</li>
+          <li><strong>Notifications &amp; background playback</strong> (<code>POST_NOTIFICATIONS</code>, <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code>): used for playback controls and background audio playback.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Self-Hosted Remote Libraries</h2>
+        <p>Cymatic optionally connects to remote music servers you configure, such as AudioStream or Subsonic / OpenSubsonic instances.</p>
+        <ul>
+          <li>Connections go directly from your device to the server address you enter. No developer-operated proxy or intermediary server is involved.</li>
+          <li>Credentials, API keys, queries, and playback/sync requests are sent only to that server. Please review the privacy practices of any server you connect to.</li>
+          <li>HTTPS is tried first when a scheme is omitted. Plain HTTP is permitted for private LAN or self-hosted servers without public TLS certificates; HTTP traffic is unencrypted on the network.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. Optional Bug Reports</h2>
+        <p>
+          Reporting a bug opens your email client with a draft addressed to <a href="mailto:google@pxr0.dev">google@pxr0.dev</a>. You can review the draft and choose whether to include playback or USB diagnostic details before sending. Information sent by email is used solely to investigate and fix the reported issue.
+        </p>
+      </section>
+
+      <section>
+        <h2>5. Distribution Differences</h2>
+        <p>
+          The Google Play build does not check for updates outside Google Play. In the separate GitHub release build, manually tapping "Check updates" queries the GitHub Releases API (<code>api.github.com</code>) directly from your device.
+        </p>
+      </section>
+
+      <section>
+        <h2>6. Changes</h2>
+        <p>If this Privacy Policy changes, the updated version and effective date will be posted on this page.</p>
+      </section>
+
+      <section>
+        <h2>7. Contact</h2>
+        <p>Questions about this Privacy Policy or Cymatic can be sent to <a href="mailto:google@pxr0.dev">google@pxr0.dev</a>.</p>
+      </section>
+    </article>
+  </main>
+
+  <hr class="dither-rule">
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <span>Cymatic</span>
+        <div class="footer-links">
+          <a href="../">Home</a>
+          <a href="https://github.com/PXR05/cymatic#guides">Guides</a>
+          <a href="https://github.com/PXR05/cymatic/blob/main/docs/development.md">Developers</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+
+</html>

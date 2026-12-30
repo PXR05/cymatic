@@ -90,13 +90,13 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android build tools and NDK
-        run: sdkmanager "build-tools;29.0.3" "ndk;29.0.14206865"
+        run: sdkmanager "build-tools;36.0.0" "ndk;29.0.14206865"
 
       - name: Configure Android build-tools on PATH
         run: |
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/build-tools/29.0.3" >> $GITHUB_PATH
+          echo "$ANDROID_SDK_ROOT/build-tools/36.0.0" >> $GITHUB_PATH
 
       - name: Install git-cliff
         uses: taiki-e/install-action@v2
@@ -114,18 +114,40 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build APK
-        run: ./gradlew :app:assembleRelease
+      - name: Build GitHub APK
+        run: ./gradlew :app:assembleGithubRelease
 
       - name: Sign APK
         uses: r0adkll/sign-android-release@v1
         id: sign_app
         with:
-          releaseDirectory: app/build/outputs/apk/release
+          releaseDirectory: app/build/outputs/apk/github/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
           alias: ${{ secrets.ALIAS }}
           keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
           keyPassword: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Decode signing keystore for Play AAB
+        run: |
+          printf '%s' "${{ secrets.SIGNING_KEY }}" | base64 --decode > "${{ runner.temp }}/release.jks"
+
+      - name: Build signed Google Play AAB
+        env:
+          SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:bundlePlayRelease
+
+      - name: Clean up signing keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.jks"
+
+      - name: Rename signed AAB
+        run: |
+          RENAMED_AAB="cymatic-player-${{ needs.resolve-tag.outputs.tag }}-play.aab"
+          mv "app/build/outputs/bundle/playRelease/app-play-release.aab" "$RENAMED_AAB"
+          echo "RENAMED_AAB=$RENAMED_AAB" >> $GITHUB_ENV
 
       - name: Rename signed APK
         run: |
@@ -147,6 +169,12 @@ jobs:
           path: |
             ${{ env.RENAMED_APK }}
             ${{ env.DELTA_INDEX }}
+
+      - name: Upload signed Play AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-aab-play
+          path: ${{ env.RENAMED_AAB }}
 
       - name: Upload release notes
         uses: actions/upload-artifact@v4

@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 object LibrarySyncSettings {
-    const val DEFAULT_SYNC_URL = "https://audiostream.pxr.dpdns.org/"
-    const val DEFAULT_SYNC_USERNAME = "pxr"
+    const val DEFAULT_SYNC_URL = ""
+    const val DEFAULT_SYNC_USERNAME = ""
     private const val DEFAULT_SYNC_ADAPTER = "audiostream"
     private const val DEFAULT_SYNC_NETWORK = "never"
     private const val DEFAULT_SYNC_INTERVAL_HOURS = 24L
