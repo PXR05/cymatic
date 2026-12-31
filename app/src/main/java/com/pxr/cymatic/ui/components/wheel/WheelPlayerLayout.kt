@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -62,8 +64,12 @@ internal fun WheelPlayerLayout(
     ) {
         val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         val landscape = maxWidth > maxHeight
-        val wheelAreaSize = if (landscape) maxHeight else maxWidth
-        val baseWheelSize = minOf(MaxWheelSize, wheelAreaSize * 0.72f)
+        val baseWheelSize =
+            minOf(MaxWheelSize, (if (landscape) maxHeight else maxWidth) * 0.72f)
+        val wheelAreaSize =
+            if (landscape)
+                minOf(maxHeight, (baseWheelSize + 96.dp).coerceAtLeast(maxWidth * 0.36f))
+            else maxWidth
         val screenWidth =
             (if (landscape) maxWidth - wheelAreaSize - screenPadding
             else maxWidth - screenPadding * 2)
@@ -72,7 +78,8 @@ internal fun WheelPlayerLayout(
             (if (landscape) maxHeight - screenPadding * 2
             else maxHeight - wheelAreaSize - screenPadding)
                 .coerceAtLeast(1.dp)
-        val screenHeight = minOf(screenWidth, availableScreenHeight)
+        val screenHeight =
+            if (landscape) availableScreenHeight else minOf(screenWidth, availableScreenHeight)
         val wheelHeight =
             if (landscape) maxHeight
             else (maxHeight - screenHeight - screenPadding).coerceAtLeast(1.dp)
@@ -94,9 +101,8 @@ internal fun WheelPlayerLayout(
                 PlayerDisplay(
                     Modifier
                         .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxHeight()
                         .padding(start = screenPadding, top = screenPadding, bottom = screenPadding)
-                        .height(screenHeight)
                         .onGloballyPositioned { coordinates ->
                             if (coordinates.isAttached) {
                                 onUpdateScreenBounds(coordinates.boundsInWindow())
@@ -106,7 +112,9 @@ internal fun WheelPlayerLayout(
                     overlay,
                 )
                 PlayerWheel(
-                    Modifier.size(wheelAreaSize),
+                    Modifier
+                        .width(wheelAreaSize)
+                        .fillMaxHeight(),
                     wheelSize,
                     controls,
                     onWheelPositioned = { coordinates ->

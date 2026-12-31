@@ -25,7 +25,7 @@ data class InterfaceSettings(
     val coverVisibleByDefault: Boolean = true,
     val screenAwakeMode: ScreenAwakeMode = ScreenAwakeMode.NEVER,
     val standbyTimeoutMs: Long = 0L,
-    val screenPaddingDp: Float = 18f,
+    val screenPaddingDp: Float = 8f,
     val showIcons: Boolean = false,
     val preferredCjkFont: CjkFontVariant? = null,
 )
