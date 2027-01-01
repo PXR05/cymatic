@@ -14,12 +14,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pxr.cymatic.R
 import com.pxr.cymatic.data.model.LibraryFilter
 import com.pxr.cymatic.data.store.LibraryFilterStore
-import com.pxr.cymatic.sync.RemoteProvider
 import com.pxr.cymatic.sync.SyncContentMode
 import com.pxr.cymatic.sync.SyncProgress
 import com.pxr.cymatic.ui.components.common.ScreenBackHandler
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
-import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
 import com.pxr.cymatic.ui.navigation.Screen
 
@@ -102,7 +102,7 @@ internal fun LibrarySyncSettingsScreen(
 
     fun downloadSource() {
         val current = sourceState ?: return
-        val sm = sourceModel ?: return
+        val sm = sourceModel
         val id = sm.sourceId
         when (current.nextStep) {
             SyncSetupStep.CONNECTION -> open(Screen.SyncSourceConnection.createRoute(id))
@@ -117,71 +117,32 @@ internal fun LibrarySyncSettingsScreen(
 
     when (pageRoute) {
         Screen.LibrarySyncSettings.route -> {
-            BaseScreen("Remote libraries", { nav.popBackStack() }, modifier = modifier) {
-                SyncSettingsList(
-                    buildList {
-                        if (state.loading) {
-                            add(SyncSetting("Loading…", enabled = false))
-                        } else {
-                            val count = state.sources.size
-                            add(
-                                SyncSetting(
-                                    title = "Connections",
-                                    detail =
-                                        when (count) {
-                                            0 -> "Add a remote music server"
-                                            1 -> "1 library"
-                                            else -> "$count libraries"
-                                        },
-                                    enabled = !state.saving,
-                                    icon = pixelIcon(R.drawable.ic_pixel_server),
-                                    onClick = { open(Screen.SyncConnections.route) },
-                                )
-                            )
-                            if (state.sources.isNotEmpty()) {
-                                add(
-                                    SyncSetting(
-                                        "Downloads",
-                                        state.statusSummary,
-                                        icon = pixelIcon(R.drawable.ic_pixel_download),
-                                        onClick = { open(Screen.SyncStatus.route) },
-                                    )
-                                )
-                                add(
-                                    SyncSetting(
-                                        "Advanced",
-                                        "Storage, folder layout and scheduling",
-                                        state.canEdit,
-                                        icon = pixelIcon(R.drawable.ic_pixel_settings),
-                                        onClick = { open(Screen.SyncAdvanced.route) },
-                                    )
-                                )
-                            }
-                            add(
-                                SyncSetting(
-                                    "Help",
-                                    icon = pixelIcon(R.drawable.ic_pixel_help),
-                                    onClick = { open(Screen.SyncHelp.route) },
-                                )
-                            )
-                        }
-                    }
-                )
-            }
+            RemoteLibraryPage(
+                state = state,
+                onBack = { nav.popBackStack() },
+                onLibraries = {
+                    if (state.sources.isEmpty()) open(Screen.SyncAddSource.route)
+                    else open(Screen.SyncConnections.route)
+                },
+                onQueue = { open(Screen.SyncStatus.route) },
+                onSyncAndStorage = { open(Screen.SyncAdvanced.route) },
+                onHelp = { open(Screen.SyncHelp.route) },
+                modifier = modifier,
+            )
         }
 
         Screen.SyncConnections.route -> {
-            SyncSettingsPage("Connections", ::close) {
-                SyncSettingsList(
+            SyncSettingsPage("Libraries", ::close) {
+                MenuList(
                     buildList {
                         if (state.loading) {
-                            add(SyncSetting("Loading…", enabled = false))
+                            add(MenuItem.Action("Loading…", enabled = false))
                         } else {
                             state.sources.forEach { summary ->
                                 add(
-                                    SyncSetting(
-                                        title = summary.config.displayName,
-                                        detail = summary.subtitle,
+                                    MenuItem.Nav(
+                                        label = summary.config.displayName,
+                                        subLabel = summary.subtitle,
                                         enabled = !state.saving,
                                         key = summary.config.id,
                                         icon = pixelIcon(R.drawable.ic_pixel_server),
@@ -192,9 +153,9 @@ internal fun LibrarySyncSettingsScreen(
                                 )
                             }
                             add(
-                                SyncSetting(
-                                    title = "Add library",
-                                    detail =
+                                MenuItem.Nav(
+                                    label = "Add library",
+                                    subLabel =
                                         if (state.sources.isEmpty()) "Connect a remote music server"
                                         else "Connect another remote library",
                                     enabled = state.canEdit,
@@ -211,31 +172,33 @@ internal fun LibrarySyncSettingsScreen(
         Screen.SyncAddSource.route -> {
             AddRemoteSourcePage(
                 onDismiss = ::close,
-                onSelect = { provider ->
+                onSelect = { method ->
                     model.connectionPassword = ""
                     model.connectionApiKey = ""
-                    open(Screen.SyncAddSourceConnection.createRoute(provider.value))
+                    open(Screen.SyncAddSourceConnection.createRoute(method.arg))
                 },
             )
         }
 
         Screen.SyncAddSourceConnection.route -> {
-            val provider = providerArg?.let(RemoteProvider::from) ?: RemoteProvider.AUDIOSTREAM
+            val method = AddSourceMethod.from(providerArg)
             AddRemoteSourceConnectionPage(
-                provider = provider,
+                method = method,
                 saving = state.saving,
                 running = state.running,
                 onDismiss = ::close,
                 onConnect = { url, username, password, apiKey, displayName ->
                     model.addSource(
-                        provider,
+                        method.provider,
                         url,
                         username,
                         password,
                         apiKey,
-                        displayName
+                        displayName,
                     ) { created ->
-                        nav.popBackStack(Screen.SyncConnections.route, inclusive = false)
+                        if (!nav.popBackStack(Screen.SyncConnections.route, inclusive = false)) {
+                            nav.popBackStack(Screen.LibrarySyncSettings.route, inclusive = false)
+                        }
                         open(Screen.SyncSource.createRoute(created.id))
                     }
                 },
@@ -249,16 +212,14 @@ internal fun LibrarySyncSettingsScreen(
         Screen.SyncSource.route -> {
             val current = sourceState
             val sm = sourceModel
-            if (current != null && sm != null) {
+            if (current != null) {
                 val id = sm.sourceId
                 RemoteSourcePage(
                     state = current,
                     onDismiss = ::close,
                     onConnection = { open(Screen.SyncSourceConnection.createRoute(id)) },
-                    onLibrary = {
-                        open(Screen.SyncSourceLibrary.createRoute(id))
-                        if (current.catalog == null) sm.refreshLibrary()
-                    },
+                    onRefresh = sm::refreshLibrary,
+                    onCancelRefresh = sm::cancel,
                     onMode = sm::setContentMode,
                     onPlaylists = {
                         open(Screen.SyncSourcePlaylists.createRoute(id))
@@ -267,7 +228,13 @@ internal fun LibrarySyncSettingsScreen(
                     onDownload = ::downloadSource,
                     onStreamingQuality = sm::setStreamingQuality,
                     onToggleEnabled = { sm.setEnabled(it) },
-                    onRemove = { open(Screen.SyncSourceRemove.createRoute(id)) },
+                    onRemove = { deleteDownloads ->
+                        sm.remove(deleteDownloads) {
+                            if (!nav.popBackStack(Screen.SyncConnections.route, inclusive = false)) {
+                                nav.popBackStack(Screen.LibrarySyncSettings.route, inclusive = false)
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -275,7 +242,7 @@ internal fun LibrarySyncSettingsScreen(
         Screen.SyncSourceConnection.route -> {
             val current = sourceState
             val sm = sourceModel
-            if (current != null && sm != null) {
+            if (current != null) {
                 SyncConnectionPage(
                     provider = current.provider,
                     initialUrl = current.url,
@@ -299,69 +266,24 @@ internal fun LibrarySyncSettingsScreen(
             }
         }
 
-        Screen.SyncSourceLibrary.route -> {
-            val current = sourceState
-            val sm = sourceModel
-            if (current != null && sm != null) {
-                SyncRemoteLibraryPage(current, ::close, sm::refreshLibrary, sm::cancel)
-            }
-        }
-
-        Screen.SyncSourceBulkDownloads.route -> {
-            val current = sourceState
-            val sm = sourceModel
-            if (current != null && sm != null) {
-                val id = sm.sourceId
-                SyncBulkDownloadsPage(
-                    state = current,
-                    onDismiss = ::close,
-                    onMode = sm::setContentMode,
-                    onPlaylists = {
-                        open(Screen.SyncSourcePlaylists.createRoute(id))
-                        if (current.catalog == null) sm.refreshLibrary()
-                    },
-                    onDownload = ::downloadSource,
-                    onSchedule = { open(Screen.SyncSchedule.route) },
-                )
-            }
-        }
-
         Screen.SyncSourcePlaylists.route -> {
             val current = sourceState
             val sm = sourceModel
-            if (current != null && sm != null) {
+            if (current != null) {
                 SyncPlaylistsPage(current, ::close, sm::setPlaylists, sm::refreshLibrary)
-            }
-        }
-
-        Screen.SyncSourceRemove.route -> {
-            val current = sourceState
-            val sm = sourceModel
-            if (current != null && sm != null) {
-                RemoveRemoteSourcePage(
-                    state = current,
-                    onDismiss = ::close,
-                    onRemove = { deleteDownloads ->
-                        sm.remove(deleteDownloads) {
-                            nav.popBackStack(Screen.SyncConnections.route, inclusive = false)
-                        }
-                    },
-                )
             }
         }
 
         Screen.SyncAdvanced.route ->
             SyncAdvancedPage(
-                state,
-                ::close,
-                ::chooseFolder,
-                model::useManagedStorage,
-                model::setLayout,
-                { open(Screen.SyncSchedule.route) },
+                state = state,
+                onDismiss = ::close,
+                onFolder = ::chooseFolder,
+                onManagedStorage = model::useManagedStorage,
+                onLayout = model::setLayout,
+                onNetwork = model::setNetwork,
+                onInterval = model::setInterval,
             )
-
-        Screen.SyncSchedule.route ->
-            SyncSchedulePage(state, ::close, ::downloadAll, model::setNetwork, model::setInterval)
 
         Screen.SyncStatus.route ->
             SyncStatusPage(

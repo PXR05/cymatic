@@ -2,85 +2,54 @@ package com.pxr.cymatic.ui.screens.settings.sync
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxr.cymatic.R
-import com.pxr.cymatic.sync.SyncContentMode
 import com.pxr.cymatic.sync.SyncLayout
 import com.pxr.cymatic.sync.SyncNetwork
+import com.pxr.cymatic.ui.components.common.ChoiceOption
+import com.pxr.cymatic.ui.components.common.WheelChoicePicker
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 
-@Composable
-internal fun SyncBulkDownloadsPage(
-    state: RemoteSourceState,
-    onDismiss: () -> Unit,
-    onMode: (SyncContentMode) -> Unit,
-    onPlaylists: () -> Unit,
-    onDownload: () -> Unit,
-    onSchedule: () -> Unit,
-) {
-    SyncSettingsPage("Bulk downloads", onDismiss) {
-        SyncSettingsList(
-            buildList {
-                add(
-                    SyncSetting(
-                        "Music to download",
-                        state.contentMode.label,
-                        state.canEdit,
-                        SyncContentMode.entries.map { it.label },
-                        icon = pixelIcon(R.drawable.ic_pixel_music_note),
-                        onChoose = { value ->
-                            onMode(SyncContentMode.entries.first { it.label == value })
-                        },
-                    )
-                )
-                if (state.contentMode == SyncContentMode.SELECTED_PLAYLISTS) {
-                    add(
-                        SyncSetting(
-                            "Choose playlists",
-                            if (state.refreshingCatalog) "Loading playlists…"
-                            else "${state.selection.size} selected",
-                            enabled = state.canEdit,
-                            icon = pixelIcon(R.drawable.ic_pixel_playlist),
-                            onClick = onPlaylists,
-                        )
-                    )
-                }
-                if (state.contentMode != SyncContentMode.NONE || state.hasPinnedMusic) {
-                    add(
-                        SyncSetting(
-                            "Automatic downloads",
-                            if (state.network == SyncNetwork.NEVER) "Off · download manually"
-                            else
-                                "${syncNetworkLabel(state.network)} · ${syncIntervals[state.interval] ?: "Every ${state.interval} hours"}",
-                            icon = pixelIcon(R.drawable.ic_pixel_clock),
-                            onClick = onSchedule,
-                        )
-                    )
-                    add(
-                        SyncSetting(
-                            "Download now",
-                            if (state.nextStep == SyncSetupStep.FOLDER)
-                                "Restore access to your custom folder"
-                            else if (state.nextStep == SyncSetupStep.MUSIC) "Choose playlists first"
-                            else "Save ${state.musicLabel.lowercase()} for local playback",
-                            enabled = state.canEdit,
-                            icon = pixelIcon(R.drawable.ic_pixel_download),
-                            onClick = onDownload,
-                        )
-                    )
-                }
-            }
-        )
+private val checkIntervalOptions =
+    listOf(
+        ChoiceOption(6L, "6 h"),
+        ChoiceOption(12L, "12 h"),
+        ChoiceOption(24L, "24 h"),
+        ChoiceOption(168L, "Weekly"),
+    )
+
+private val folderLayoutOptions =
+    listOf(
+        ChoiceOption(SyncLayout.ARTIST_ALBUM_TRACKS, "Artist / Album", "Artist / Album / Track.ext"),
+        ChoiceOption(SyncLayout.ALBUM_TRACKS, "Album", "Album / Track.ext"),
+        ChoiceOption(SyncLayout.FLAT, "Flat", "Artist - Track.ext"),
+    )
+
+private fun autoDownloadLabel(network: SyncNetwork): String =
+    when (network) {
+        SyncNetwork.NEVER -> "Off"
+        SyncNetwork.WIFI -> "Wi-Fi"
+        SyncNetwork.ANY -> "Any network"
     }
-}
+
+private fun checkIntervalLabel(hours: Long): String =
+    checkIntervalOptions.firstOrNull { it.value == hours }?.label ?: "$hours h"
+
+private fun folderLayoutLabel(layout: SyncLayout): String =
+    folderLayoutOptions.firstOrNull { it.value == layout }?.label ?: layout.label
 
 @Composable
 internal fun SyncAdvancedPage(
@@ -89,114 +58,105 @@ internal fun SyncAdvancedPage(
     onFolder: () -> Unit,
     onManagedStorage: () -> Unit,
     onLayout: (SyncLayout) -> Unit,
-    onSchedule: () -> Unit,
+    onNetwork: (SyncNetwork) -> Unit,
+    onInterval: (Long) -> Unit,
 ) {
-    SyncSettingsPage("Advanced", onDismiss) {
-        SyncSettingsList(
+    var showAutoDownloadPicker by remember { mutableStateOf(false) }
+    var showIntervalPicker by remember { mutableStateOf(false) }
+    var showLayoutPicker by remember { mutableStateOf(false) }
+
+    SyncSettingsPage("Sync & storage", onDismiss) {
+        MenuList(
             buildList {
                 add(
-                    SyncSetting(
-                        "Custom download folder",
-                        if (state.directory.isBlank()) "Managed by Cymatic"
-                        else if (!state.folderAccessible) "Custom folder · access lost"
-                        else syncFolderLabel(state.directory),
-                        state.canEdit,
+                    MenuItem.Choice(
+                        label = "Auto-download",
+                        subLabel = autoDownloadLabel(state.network),
+                        enabled = state.canEdit,
+                        icon = pixelIcon(R.drawable.ic_pixel_wifi),
+                        onClick = { showAutoDownloadPicker = true },
+                    )
+                )
+                if (state.network != SyncNetwork.NEVER) {
+                    add(
+                        MenuItem.Choice(
+                            label = "Check interval",
+                            subLabel = checkIntervalLabel(state.interval),
+                            enabled = state.canEdit,
+                            icon = pixelIcon(R.drawable.ic_pixel_clock),
+                            onClick = { showIntervalPicker = true },
+                        )
+                    )
+                }
+                add(
+                    MenuItem.Nav(
+                        label = "Download folder",
+                        subLabel =
+                            if (state.directory.isBlank()) "Managed by Cymatic"
+                            else if (!state.folderAccessible) "Custom folder · access lost"
+                            else syncFolderLabel(state.directory),
+                        enabled = state.canEdit,
                         icon = pixelIcon(R.drawable.ic_pixel_folder),
                         onClick = onFolder,
                     )
                 )
-                if (state.directory.isNotBlank())
+                if (state.directory.isNotBlank()) {
                     add(
-                        SyncSetting(
-                            "Use Cymatic storage",
-                            "No folder permission needed",
-                            state.canEdit,
+                        MenuItem.Action(
+                            label = "Use Cymatic storage",
+                            subLabel = "No folder permission needed",
+                            enabled = state.canEdit,
                             icon = pixelIcon(R.drawable.ic_pixel_storage),
                             onClick = onManagedStorage,
                         )
                     )
+                }
                 add(
-                    SyncSetting(
-                        "Folder layout",
-                        state.layout.label,
-                        state.canEdit,
-                        SyncLayout.entries.map { it.label },
+                    MenuItem.Choice(
+                        label = "Folder layout",
+                        subLabel = folderLayoutLabel(state.layout),
+                        enabled = state.canEdit,
                         icon = pixelIcon(R.drawable.ic_pixel_interface),
-                        onChoose = { value ->
-                            onLayout(SyncLayout.entries.first { it.label == value })
-                        },
-                    )
-                )
-                add(
-                    SyncSetting(
-                        "Automatic downloads",
-                        syncNetworkLabel(state.network),
-                        state.canEdit,
-                        icon = pixelIcon(R.drawable.ic_pixel_clock),
-                        onClick = onSchedule,
+                        onClick = { showLayoutPicker = true },
                     )
                 )
             }
         )
     }
-}
 
-@Composable
-internal fun SyncSchedulePage(
-    state: LibrarySyncSettingsState,
-    onDismiss: () -> Unit,
-    onSetup: () -> Unit,
-    onNetwork: (SyncNetwork) -> Unit,
-    onInterval: (Long) -> Unit,
-) {
-    SyncSettingsPage("Automatic downloads", onDismiss) {
-        Column(Modifier.fillMaxSize()) {
-            SyncSettingsList(
-                buildList {
-                    if (state.nextStep != null)
-                        add(
-                            SyncSetting(
-                                "Choose offline music",
-                                "Select music before enabling automatic downloads",
-                                enabled = state.canEdit && !state.running,
-                                icon = pixelIcon(R.drawable.ic_pixel_offline),
-                                onClick = onSetup,
-                            )
-                        )
-                    add(
-                        SyncSetting(
-                            "Allowed network",
-                            syncNetworkLabel(state.network),
-                            state.canEdit &&
-                                    (state.nextStep == null || state.network != SyncNetwork.NEVER),
-                            SyncNetwork.entries.map(::syncNetworkLabel),
-                            icon = pixelIcon(R.drawable.ic_pixel_wifi),
-                            onChoose = { value ->
-                                onNetwork(
-                                    SyncNetwork.entries.first { syncNetworkLabel(it) == value }
-                                )
-                            },
-                        )
-                    )
-                    if (state.network != SyncNetwork.NEVER)
-                        add(
-                            SyncSetting(
-                                "Check every",
-                                syncIntervals[state.interval] ?: "Every ${state.interval} hours",
-                                state.canEdit,
-                                syncIntervals.values.toList(),
-                                icon = pixelIcon(R.drawable.ic_pixel_clock),
-                                onChoose = { value ->
-                                    onInterval(
-                                        syncIntervals.entries.first { it.value == value }.key
-                                    )
-                                },
-                            )
-                        )
-                },
-                Modifier.weight(1f),
-            )
-        }
+    if (showAutoDownloadPicker) {
+        WheelChoicePicker(
+            title = "Auto-download",
+            options =
+                listOf(
+                    ChoiceOption(SyncNetwork.NEVER, "Off", "Download manually"),
+                    ChoiceOption(SyncNetwork.WIFI, "Wi-Fi", "Only check on Wi-Fi"),
+                    ChoiceOption(SyncNetwork.ANY, "Any network", "Wi-Fi or mobile data"),
+                ),
+            selected = state.network,
+            onSelect = onNetwork,
+            onDismiss = { showAutoDownloadPicker = false },
+        )
+    }
+
+    if (showIntervalPicker) {
+        WheelChoicePicker(
+            title = "Check interval",
+            options = checkIntervalOptions,
+            selected = state.interval,
+            onSelect = onInterval,
+            onDismiss = { showIntervalPicker = false },
+        )
+    }
+
+    if (showLayoutPicker) {
+        WheelChoicePicker(
+            title = "Folder layout",
+            options = folderLayoutOptions,
+            selected = state.layout,
+            onSelect = onLayout,
+            onDismiss = { showLayoutPicker = false },
+        )
     }
 }
 
@@ -205,13 +165,13 @@ internal fun SyncHelpPage(onDismiss: () -> Unit) {
     SyncReadingPage("Remote library help", onDismiss) {
         SyncHelpSection(
             "Connect and listen",
-            "Enter your AudioStream server address, username and password in Connection.",
+            "Enter your AudioStream or Subsonic server address and credentials when adding a library.",
             "Connecting adds songs, albums and playlists to your library without downloading audio. Tap a song to stream it. Playback uses its offline copy when one is available.",
         )
         SyncHelpSection(
             "Keep music offline",
             "Long press a song, playlist, album or artist and choose Keep offline. You can add more items while downloads are running.",
-            "A small animated icon marks queued or processing music. Open Downloads to check progress, stop downloads or retry them.",
+            "A small animated icon marks queued or processing music. Open Download queue to check progress, stop downloads or retry them.",
             "Hold Menu in the library and choose Show → Offline only to browse downloaded music. Choose Not offline to find music that still needs downloading.",
         )
         SyncHelpSection(
@@ -220,18 +180,18 @@ internal fun SyncHelpPage(onDismiss: () -> Unit) {
             "The animated loading icon returns to the availability icon when processing ends.",
         )
         SyncHelpSection(
-            "Bulk and automatic downloads",
-            "Advanced → Bulk downloads lets you download all music or selected playlists. Choose in library keeps individual Keep offline selections in control.",
-            "When offline music is first enabled, automatic downloads default to a daily Wi-Fi check. Change the network and frequency in Advanced → Automatic downloads.",
+            "Offline mode and scheduling",
+            "Open a library and set Offline mode to None, Selected playlists, or All music.",
+            "When offline music is first enabled, auto-download defaults to Wi-Fi. Change the network and check interval in Sync & storage.",
         )
         SyncHelpSection(
             "Download storage",
-            "Cymatic manages storage automatically. Advanced contains custom folders and folder layout settings.",
+            "Cymatic manages storage automatically. Sync & storage contains custom folders and folder layout settings.",
             "Cymatic storage is private to this app and is removed when you uninstall it. Changing storage leaves existing files in place and may download another copy.",
         )
         SyncHelpSection(
             "One-way sync",
-            "Library changes are imported from AudioStream. Local files and playlist edits are not uploaded. Refreshing may replace local edits to server playlists.",
+            "Library changes are imported from your server. Local files and playlist edits are not uploaded. Refreshing may replace local edits to server playlists.",
         )
     }
 }

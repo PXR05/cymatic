@@ -42,26 +42,20 @@ import com.pxr.cymatic.ui.components.common.ScreenBackHandler
 import com.pxr.cymatic.ui.components.common.WheelEditorSubmit
 import com.pxr.cymatic.ui.components.common.WheelTextEditor
 import com.pxr.cymatic.ui.components.common.submitOnEnter
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
-import com.pxr.cymatic.ui.locals.LocalNavController
-import com.pxr.cymatic.ui.navigation.Screen
 
 private enum class AddConnectionStep {
     ADDRESS,
     USERNAME,
     PASSWORD,
     API_KEY,
-    NAME,
-}
-
-private enum class SubsonicAuthChoice {
-    PASSWORD,
-    API_KEY,
 }
 
 @Composable
 internal fun AddRemoteSourceConnectionPage(
-    provider: RemoteProvider,
+    method: AddSourceMethod,
     saving: Boolean,
     running: Boolean,
     onDismiss: () -> Unit,
@@ -71,85 +65,41 @@ internal fun AddRemoteSourceConnectionPage(
     apiKey: String,
     onApiKeyChange: (String) -> Unit,
 ) {
-    val needsAuthChoice = provider == RemoteProvider.SUBSONIC
-    var authChoice by rememberSaveable(provider) {
-        mutableStateOf(if (needsAuthChoice) null else SubsonicAuthChoice.PASSWORD)
-    }
-    var stepIndex by rememberSaveable(provider) { mutableIntStateOf(0) }
-    var url by rememberSaveable(provider) { mutableStateOf("") }
-    var username by rememberSaveable(provider) { mutableStateOf("") }
-    var displayName by rememberSaveable(provider) { mutableStateOf("") }
-
-    val selectedAuth = authChoice
-    if (selectedAuth == null) {
-        val back: () -> Unit = { if (!saving) onDismiss() }
-        ScreenBackHandler(onBack = back)
-        SyncSettingsPage("Sign-in method", back) {
-            SyncSettingsList(
-                listOf(
-                    SyncSetting(
-                        title = "Username & password",
-                        detail = "Sign in with your Subsonic account",
-                        enabled = !saving && !running,
-                        icon = pixelIcon(R.drawable.ic_pixel_lock),
-                        onClick = {
-                            onApiKeyChange("")
-                            stepIndex = 0
-                            authChoice = SubsonicAuthChoice.PASSWORD
-                        },
-                    ),
-                    SyncSetting(
-                        title = "API key",
-                        detail = "Sign in with an OpenSubsonic API key",
-                        enabled = !saving && !running,
-                        icon = pixelIcon(R.drawable.ic_pixel_key),
-                        onClick = {
-                            username = ""
-                            onPasswordChange("")
-                            stepIndex = 0
-                            authChoice = SubsonicAuthChoice.API_KEY
-                        },
-                    ),
-                )
-            )
-        }
-        return
-    }
+    val provider = method.provider
+    var stepIndex by rememberSaveable(method) { mutableIntStateOf(0) }
+    var url by rememberSaveable(method) { mutableStateOf("") }
+    var username by rememberSaveable(method) { mutableStateOf("") }
 
     val steps =
-        remember(selectedAuth) {
-            when (selectedAuth) {
-                SubsonicAuthChoice.API_KEY ->
-                    listOf(
-                        AddConnectionStep.ADDRESS,
-                        AddConnectionStep.API_KEY,
-                        AddConnectionStep.NAME,
-                    )
-
-                SubsonicAuthChoice.PASSWORD ->
-                    listOf(
-                        AddConnectionStep.ADDRESS,
-                        AddConnectionStep.USERNAME,
-                        AddConnectionStep.PASSWORD,
-                        AddConnectionStep.NAME,
-                    )
+        remember(method) {
+            if (method.useApiKey) {
+                listOf(
+                    AddConnectionStep.ADDRESS,
+                    AddConnectionStep.API_KEY,
+                )
+            } else {
+                listOf(
+                    AddConnectionStep.ADDRESS,
+                    AddConnectionStep.USERNAME,
+                    AddConnectionStep.PASSWORD,
+                )
             }
         }
     val step = steps[stepIndex.coerceIn(0, steps.lastIndex)]
+    val isLastStep = stepIndex == steps.lastIndex
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
 
     val canAdvance =
         !saving &&
-                !running &&
-                when (step) {
-                    AddConnectionStep.ADDRESS -> runCatching { normalizeCandidateUrls(url) }.isSuccess
-                    AddConnectionStep.USERNAME -> username.isNotBlank()
-                    AddConnectionStep.PASSWORD -> password.isNotEmpty()
-                    AddConnectionStep.API_KEY -> apiKey.isNotBlank()
-                    AddConnectionStep.NAME -> true
-                }
+            !running &&
+            when (step) {
+                AddConnectionStep.ADDRESS -> runCatching { normalizeCandidateUrls(url) }.isSuccess
+                AddConnectionStep.USERNAME -> username.isNotBlank()
+                AddConnectionStep.PASSWORD -> password.isNotEmpty()
+                AddConnectionStep.API_KEY -> apiKey.isNotBlank()
+            }
 
     fun goBack() {
         if (saving) return
@@ -157,8 +107,6 @@ internal fun AddRemoteSourceConnectionPage(
         focus.clearFocus()
         if (stepIndex > 0) {
             stepIndex--
-        } else if (needsAuthChoice) {
-            authChoice = null
         } else {
             onDismiss()
         }
@@ -166,14 +114,19 @@ internal fun AddRemoteSourceConnectionPage(
 
     fun submitStep() {
         if (!canAdvance) return
-        if (stepIndex < steps.lastIndex) {
+        if (!isLastStep) {
             stepIndex++
         } else {
             keyboard?.hide()
             focus.clearFocus()
-            when (selectedAuth) {
-                SubsonicAuthChoice.API_KEY -> onConnect(url, "", "", apiKey, displayName)
-                SubsonicAuthChoice.PASSWORD -> onConnect(url, username, password, "", displayName)
+            val autoName =
+                runCatching {
+                    syncHostLabel(normalizeCandidateUrls(url).first())
+                }.getOrDefault(provider.label)
+            if (method.useApiKey) {
+                onConnect(url, "", "", apiKey, autoName)
+            } else {
+                onConnect(url, username, password, "", autoName)
             }
         }
     }
@@ -189,7 +142,6 @@ internal fun AddRemoteSourceConnectionPage(
                 AddConnectionStep.USERNAME -> "Username $stepCounter"
                 AddConnectionStep.PASSWORD -> "Password $stepCounter"
                 AddConnectionStep.API_KEY -> "API key $stepCounter"
-                AddConnectionStep.NAME -> "Library name $stepCounter"
             }
 
     SyncSettingsPage(title, ::goBack) {
@@ -207,28 +159,17 @@ internal fun AddRemoteSourceConnectionPage(
                     AddConnectionStep.USERNAME -> username
                     AddConnectionStep.PASSWORD -> password
                     AddConnectionStep.API_KEY -> apiKey
-                    AddConnectionStep.NAME -> displayName
                 }
-            val defaultName =
-                runCatching {
-                    syncHostLabel(normalizeCandidateUrls(url).first())
-                }.getOrDefault(provider.label)
             val instruction =
                 when (step) {
                     AddConnectionStep.ADDRESS ->
                         "Enter your ${provider.label} server address. HTTPS is tried first if omitted."
-
                     AddConnectionStep.USERNAME ->
                         "Enter the username for your ${provider.label} account."
-
                     AddConnectionStep.PASSWORD ->
                         "Enter the password for your ${provider.label} account."
-
                     AddConnectionStep.API_KEY ->
                         "Enter your OpenSubsonic API key."
-
-                    AddConnectionStep.NAME ->
-                        "Optional name shown in Cymatic. Leave blank to use $defaultName."
                 }
             val label =
                 when (step) {
@@ -236,7 +177,6 @@ internal fun AddRemoteSourceConnectionPage(
                     AddConnectionStep.USERNAME -> "Username"
                     AddConnectionStep.PASSWORD -> "Password"
                     AddConnectionStep.API_KEY -> "API key"
-                    AddConnectionStep.NAME -> "Name"
                 }
             val hint =
                 when (step) {
@@ -244,10 +184,9 @@ internal fun AddRemoteSourceConnectionPage(
                     AddConnectionStep.USERNAME -> "Username"
                     AddConnectionStep.PASSWORD -> "Password"
                     AddConnectionStep.API_KEY -> "API key"
-                    AddConnectionStep.NAME -> defaultName
                 }
             val isSecret = step == AddConnectionStep.PASSWORD || step == AddConnectionStep.API_KEY
-            val actionVerb = if (step == AddConnectionStep.NAME) "connect" else "continue"
+            val actionVerb = if (isLastStep) "connect" else "continue"
 
             Column(
                 Modifier
@@ -264,7 +203,7 @@ internal fun AddRemoteSourceConnectionPage(
                 if (step == AddConnectionStep.ADDRESS && isCleartextPublicUrl(url)) {
                     Text(
                         text =
-                            if (selectedAuth == SubsonicAuthChoice.API_KEY) {
+                            if (method.useApiKey) {
                                 "Your API key will be sent unencrypted over HTTP."
                             } else {
                                 "Your password will be sent unencrypted over HTTP."
@@ -283,7 +222,6 @@ internal fun AddRemoteSourceConnectionPage(
                             AddConnectionStep.USERNAME -> username = updated
                             AddConnectionStep.PASSWORD -> onPasswordChange(updated)
                             AddConnectionStep.API_KEY -> onApiKeyChange(updated)
-                            AddConnectionStep.NAME -> displayName = updated
                         }
                     },
                     modifier =
@@ -303,12 +241,9 @@ internal fun AddRemoteSourceConnectionPage(
                                     AddConnectionStep.ADDRESS -> KeyboardType.Uri
                                     AddConnectionStep.PASSWORD,
                                     AddConnectionStep.API_KEY -> KeyboardType.Password
-
                                     else -> KeyboardType.Text
                                 },
-                            imeAction =
-                                if (step == AddConnectionStep.NAME) ImeAction.Done
-                                else ImeAction.Next,
+                            imeAction = if (isLastStep) ImeAction.Done else ImeAction.Next,
                         ),
                     keyboardActions =
                         KeyboardActions(
@@ -344,7 +279,6 @@ internal fun SyncConnectionPage(
     var username by rememberSaveable(initialUsername) { mutableStateOf(initialUsername) }
     var displayName by rememberSaveable(initialDisplayName) { mutableStateOf(initialDisplayName) }
     var field by remember { mutableStateOf<String?>(null) }
-    val nav = LocalNavController.current
     val supportsApiKey = provider == RemoteProvider.SUBSONIC
 
     fun isValid(
@@ -370,83 +304,77 @@ internal fun SyncConnectionPage(
             if (cleartextWarning) {
                 SyncHint("Your password is sent unencrypted over HTTP.")
             }
-            SyncSettingsList(
+            MenuList(
                 buildList {
                     add(
-                        SyncSetting(
-                            "Name",
-                            displayName.ifBlank { initialDisplayName.ifBlank { provider.label } },
-                            enabled,
+                        MenuItem.Nav(
+                            label = "Name",
+                            subLabel = displayName.ifBlank { initialDisplayName.ifBlank { provider.label } },
+                            enabled = enabled,
                             icon = pixelIcon(R.drawable.ic_pixel_tag),
                             onClick = { field = "Name" },
                         )
                     )
                     add(
-                        SyncSetting(
-                            "Server address",
-                            url.ifBlank { "Required" },
-                            enabled,
+                        MenuItem.Nav(
+                            label = "Server address",
+                            subLabel = url.ifBlank { "Required" },
+                            enabled = enabled,
                             icon = pixelIcon(R.drawable.ic_pixel_link),
                             onClick = { field = "Server address" },
                         )
                     )
                     add(
-                        SyncSetting(
-                            "Username",
-                            username.ifBlank { if (supportsApiKey) "Optional with API key" else "Required" },
-                            enabled,
+                        MenuItem.Nav(
+                            label = "Username",
+                            subLabel = username.ifBlank { if (supportsApiKey) "Optional with API key" else "Required" },
+                            enabled = enabled,
                             icon = pixelIcon(R.drawable.ic_pixel_artist),
                             onClick = { field = "Username" },
                         )
                     )
                     add(
-                        SyncSetting(
-                            "Password",
-                            when {
-                                password.isNotEmpty() -> "New password entered"
-                                keepSecret -> "Saved · leave blank to keep"
-                                supportsApiKey -> "Optional with API key"
-                                else -> "Required"
-                            },
-                            enabled,
+                        MenuItem.Nav(
+                            label = "Password",
+                            subLabel =
+                                when {
+                                    password.isNotEmpty() -> "New password entered"
+                                    keepSecret -> "Saved · leave blank to keep"
+                                    supportsApiKey -> "Optional with API key"
+                                    else -> "Required"
+                                },
+                            enabled = enabled,
                             icon = pixelIcon(R.drawable.ic_pixel_lock),
                             onClick = { field = "Password" },
                         )
                     )
                     if (supportsApiKey) {
                         add(
-                            SyncSetting(
-                                "API key",
-                                when {
-                                    apiKey.isNotBlank() -> "New API key entered"
-                                    keepSecret -> "Optional (OpenSubsonic servers)"
-                                    else -> "Optional (OpenSubsonic servers)"
-                                },
-                                enabled,
+                            MenuItem.Nav(
+                                label = "API key",
+                                subLabel =
+                                    when {
+                                        apiKey.isNotBlank() -> "New API key entered"
+                                        else -> "Optional (OpenSubsonic servers)"
+                                    },
+                                enabled = enabled,
                                 icon = pixelIcon(R.drawable.ic_pixel_key),
                                 onClick = { field = "API key" },
                             )
                         )
                     }
                     if (saving) {
-                        add(SyncSetting("Saving…", enabled = false))
+                        add(MenuItem.Action("Saving…", enabled = false))
                     } else if (connected && onCheck != null) {
                         add(
-                            SyncSetting(
-                                "Check saved connection",
+                            MenuItem.Action(
+                                label = "Check saved connection",
                                 enabled = enabled,
                                 icon = pixelIcon(R.drawable.ic_pixel_refresh),
                                 onClick = onCheck,
                             )
                         )
                     }
-                    add(
-                        SyncSetting(
-                            "Help",
-                            icon = pixelIcon(R.drawable.ic_pixel_help),
-                            onClick = { nav.navigate(Screen.SyncHelp.route) },
-                        )
-                    )
                 },
                 Modifier.weight(1f),
             )

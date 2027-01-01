@@ -15,8 +15,8 @@ import com.pxr.cymatic.R
 import com.pxr.cymatic.data.media.AudioRepository
 import com.pxr.cymatic.playback.cycleRepeat
 import com.pxr.cymatic.sync.LibraryLyrics
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.navigation.Screen
@@ -46,57 +46,55 @@ internal fun WheelPlayerMenu(
         title = if (trackActions) "Track actions" else "Quick settings",
         onBackClick = state::back,
     ) {
-        NavigationList(
+        MenuList(
             buildList {
                 add(
-                    NavigationItem(
-                        "Shuffle",
-                        subLabel = if (playback.isShuffling) "On" else "Off",
+                    MenuItem.Toggle(
+                        label = "Shuffle",
                         icon = pixelIcon(R.drawable.ic_pixel_shuffle),
                         checked = playback.isShuffling,
-                        onClick = { controller?.shuffleModeEnabled = !playback.isShuffling },
+                        onToggle = { enabled -> controller?.shuffleModeEnabled = enabled },
                     )
                 )
                 add(
-                    NavigationItem(
-                        "Repeat",
+                    MenuItem.Choice(
+                        label = "Repeat",
                         icon = pixelIcon(R.drawable.ic_pixel_repeat),
-                        checked = playback.repeatMode != Player.REPEAT_MODE_OFF,
                         subLabel =
                             when (playback.repeatMode) {
-                                Player.REPEAT_MODE_ONE -> "One track"
-                                Player.REPEAT_MODE_ALL -> "All tracks"
+                                Player.REPEAT_MODE_ONE -> "One"
+                                Player.REPEAT_MODE_ALL -> "All"
                                 else -> "Off"
                             },
                         onClick = { controller?.cycleRepeat() },
                     )
                 )
                 add(
-                    NavigationItem(
-                        "Current Queue",
+                    MenuItem.Nav(
+                        label = "Current Queue",
                         icon = pixelIcon(R.drawable.ic_pixel_queue),
                         onClick = { state.open(Screen.Queue.route) },
                     )
                 )
                 add(
-                    NavigationItem(
-                        "Equalizer",
+                    MenuItem.Nav(
+                        label = "Equalizer",
                         icon = pixelIcon(R.drawable.ic_pixel_equalizer),
                         onClick = { state.open(Screen.EQSettings.route) },
                     )
                 )
                 if (trackActions) {
                     add(
-                        NavigationItem(
-                            "Lyrics",
+                        MenuItem.Nav(
+                            label = "Lyrics",
                             icon = pixelIcon(R.drawable.ic_pixel_text),
                             enabled = playback.currentMediaId?.toLongOrNull() != null,
                             onClick = state::lyrics,
                         )
                     )
                     add(
-                        NavigationItem(
-                            "Add to Playlist",
+                        MenuItem.Nav(
+                            label = "Add to Playlist",
                             icon = pixelIcon(R.drawable.ic_pixel_add),
                             enabled = playback.currentMediaId?.toLongOrNull() != null,
                             onClick = {
@@ -107,8 +105,8 @@ internal fun WheelPlayerMenu(
                         )
                     )
                     add(
-                        NavigationItem(
-                            "Track Info",
+                        MenuItem.Nav(
+                            label = "Track Info",
                             icon = pixelIcon(R.drawable.ic_pixel_info),
                             enabled = playback.currentMediaId?.toLongOrNull() != null,
                             onClick = {
@@ -119,8 +117,8 @@ internal fun WheelPlayerMenu(
                         )
                     )
                     add(
-                        NavigationItem(
-                            "Output info",
+                        MenuItem.Nav(
+                            label = "Output info",
                             icon = pixelIcon(R.drawable.ic_pixel_speaker),
                             onClick = { state.open(Screen.OutputInfo.route) },
                         )
@@ -128,8 +126,8 @@ internal fun WheelPlayerMenu(
                 }
                 if (!trackActions) {
                     add(
-                        NavigationItem(
-                            "Refetch Lyrics",
+                        MenuItem.Action(
+                            label = "Refetch Lyrics",
                             subLabel = if (refetching) "Refreshing…" else null,
                             icon = pixelIcon(R.drawable.ic_pixel_refresh),
                             enabled = mediaId != null && mediaId == refreshableId && !refetching,
@@ -161,8 +159,8 @@ internal fun WheelPlayerMenu(
                     )
                 }
                 add(
-                    NavigationItem(
-                        "Return",
+                    MenuItem.Action(
+                        label = "Return",
                         icon = pixelIcon(R.drawable.ic_pixel_back),
                         onClick = state::back,
                     )

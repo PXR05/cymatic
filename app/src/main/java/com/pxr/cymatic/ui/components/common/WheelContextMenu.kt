@@ -74,17 +74,16 @@ fun WheelConfirmationMenu(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    WheelContextMenu(
-        title,
-        listOf(
-            NavigationItem(
-                "Confirm",
-                text,
-                icon = pixelIcon(R.drawable.ic_pixel_check),
-                subLabelMaxLines = 8,
-                onClick = onConfirm,
-            )
-        ),
-        onDismiss,
+    WheelConfirmSheet(
+        title = title,
+        message = text,
+        actions =
+            listOf(
+                ConfirmAction(
+                    label = "Confirm",
+                    onClick = onConfirm,
+                )
+            ),
+        onDismiss = onDismiss,
     )
 }

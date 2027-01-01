@@ -2,15 +2,19 @@ package com.pxr.cymatic.ui.components.primitives
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,14 +94,16 @@ private fun WheelDialogPage(
                     .padding(vertical = 12.dp),
                 content = content,
             )
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
             CompositionLocalProvider(LocalWheelDialogActions provides dialogActions) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 16.dp),
+                        .height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
                     content = buttons,
                 )
             }
@@ -120,37 +126,37 @@ fun RowScope.CymaticDialogButton(
         wheelActions?.items?.add(action)
         onDispose { wheelActions?.items?.remove(action) }
     }
-    val selected =
-        wheelActions != null && wheelActions.items.getOrNull(wheelActions.selected) === action
-    Text(
-        text = text,
-        color = color ?: MaterialTheme.colorScheme.onBackground,
-        fontSize = 16.sp,
-        textAlign = TextAlign.Center,
+    val colors = MaterialTheme.colorScheme
+    val itemIndex = wheelActions?.items?.indexOf(action) ?: -1
+    val selected = wheelActions != null && itemIndex >= 0 && itemIndex == wheelActions.selected
+    if (wheelActions != null && itemIndex > 0) {
+        Box(
+            Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(colors.outlineVariant)
+        )
+    }
+    Box(
         modifier =
             modifier
                 .weight(weight)
-                .then(
-                    if (selected) Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-                    else Modifier
-                )
+                .fillMaxHeight()
+                .background(if (selected) colors.onBackground else Color.Transparent)
                 .clickable(
                     onClick = onClick,
                     indication = null,
                     interactionSource = null,
                 )
-                .then(
-                    if (wheelActions != null) Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
-                    else Modifier
-                ),
-    )
-}
-
-@Composable
-fun CymaticDialogDivider() {
-    Text(
-        text = "|",
-        color = MaterialTheme.colorScheme.onBackground,
-        fontSize = 16.sp,
-    )
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (selected) colors.background else (color ?: colors.onBackground),
+            fontSize = 16.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
 }

@@ -1,7 +1,6 @@
 package com.pxr.cymatic.ui.screens.settings.eq.hardware
 
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +30,8 @@ import com.pxr.cymatic.ui.components.eq.EqNumberEdit
 import com.pxr.cymatic.ui.components.eq.EqNumberEditor
 import com.pxr.cymatic.ui.components.eq.WheelEqBandEditor
 import com.pxr.cymatic.ui.components.eq.formatEqGain
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.list.NavigationItem
 import com.pxr.cymatic.ui.components.list.NavigationList
 import com.pxr.cymatic.ui.components.pixelIcon
@@ -72,38 +73,47 @@ internal fun HardwareEqSettingsScreen(
 
     val pageContent: @Composable () -> Unit = {
         key(page) {
-            NavigationList(
+            MenuList(
                 buildList {
                     when (page) {
                         Screen.HardwareEq.route -> {
                             add(
-                                NavigationItem(
-                                    "EQ target",
-                                    "USB DAC",
+                                MenuItem.Choice(
+                                    label = "EQ target",
+                                    subLabel = "USB DAC",
                                     icon = pixelIcon(R.drawable.ic_pixel_usb),
                                     enabled = !state.busy,
                                     onClick = onPlayer,
                                 )
                             )
                             add(
-                                NavigationItem(
-                                    target?.caps?.name ?: "No DAC connected",
-                                    if (state.busy && state.progress > 0f)
-                                        "${state.message} · ${(state.progress * 100).toInt()}%"
-                                    else state.message,
-                                    icon = pixelIcon(R.drawable.ic_pixel_diamond),
-                                    key = "dac-status",
-                                    subLabelMaxLines = 2,
-                                ) {
-                                    if (target != null) {
-                                        nav.navigate(Screen.HardwareEqDevice.route)
-                                    }
+                                if (target != null) {
+                                    MenuItem.Nav(
+                                        label = target.caps.name,
+                                        subLabel =
+                                            if (state.busy && state.progress > 0f)
+                                                "${state.message} · ${(state.progress * 100).toInt()}%"
+                                            else state.message,
+                                        icon = pixelIcon(R.drawable.ic_pixel_diamond),
+                                        key = "dac-status",
+                                        subLabelMaxLines = 2,
+                                        onClick = { nav.navigate(Screen.HardwareEqDevice.route) },
+                                    )
+                                } else {
+                                    MenuItem.Action(
+                                        label = "No DAC connected",
+                                        subLabel = state.message,
+                                        icon = pixelIcon(R.drawable.ic_pixel_diamond),
+                                        key = "dac-status",
+                                        enabled = false,
+                                        subLabelMaxLines = 2,
+                                    )
                                 }
                             )
                             if (!state.permission && state.device != null)
                                 add(
-                                    NavigationItem(
-                                        "Allow USB access",
+                                    MenuItem.Action(
+                                        label = "Allow USB access",
                                         icon = pixelIcon(R.drawable.ic_pixel_lock),
                                         enabled = !state.permissionPending && !state.busy,
                                         onClick = model::requestAccess,
@@ -111,9 +121,9 @@ internal fun HardwareEqSettingsScreen(
                                 )
                             if (target != null) {
                                 add(
-                                    NavigationItem(
-                                        "Preset",
-                                        state.draft.name,
+                                    MenuItem.Nav(
+                                        label = "Preset",
+                                        subLabel = state.draft.name,
                                         icon = pixelIcon(R.drawable.ic_pixel_sliders),
                                         enabled = !state.busy,
                                     ) {
@@ -122,9 +132,9 @@ internal fun HardwareEqSettingsScreen(
                                 )
                                 if (target.hasPreamp)
                                     add(
-                                        NavigationItem(
-                                            "Preamp",
-                                            formatEqGain(state.draft.preamp),
+                                        MenuItem.Value(
+                                            label = "Preamp",
+                                            subLabel = formatEqGain(state.draft.preamp),
                                             icon = pixelIcon(R.drawable.ic_pixel_speaker),
                                             enabled = editable,
                                         ) {
@@ -143,9 +153,9 @@ internal fun HardwareEqSettingsScreen(
                                         }
                                     )
                                 add(
-                                    NavigationItem(
-                                        "Bands",
-                                        "${state.draft.bands.size} / ${target.caps.bands}",
+                                    MenuItem.Nav(
+                                        label = "Bands",
+                                        subLabel = "${state.draft.bands.size} / ${target.caps.bands}",
                                         icon = pixelIcon(R.drawable.ic_pixel_equalizer),
                                         enabled = !state.busy,
                                     ) {
@@ -154,8 +164,8 @@ internal fun HardwareEqSettingsScreen(
                                 )
                                 if (state.pendingVerification)
                                     add(
-                                        NavigationItem(
-                                            "Verify saved EQ",
+                                        MenuItem.Action(
+                                            label = "Verify saved EQ",
                                             icon = pixelIcon(R.drawable.ic_pixel_check),
                                             enabled = !state.busy && state.permission,
                                             onClick = model::readDac,
@@ -163,9 +173,9 @@ internal fun HardwareEqSettingsScreen(
                                     )
                                 else
                                     add(
-                                        NavigationItem(
-                                            "Apply to DAC",
-                                            if (state.onDac) "Applied" else null,
+                                        MenuItem.Action(
+                                            label = "Apply to DAC",
+                                            subLabel = if (state.onDac) "Applied" else null,
                                             icon = pixelIcon(R.drawable.ic_pixel_save),
                                             enabled = state.canApply,
                                         ) {
@@ -174,9 +184,9 @@ internal fun HardwareEqSettingsScreen(
                                     )
                                 if (state.issues.isNotEmpty())
                                     add(
-                                        NavigationItem(
-                                            "Cannot apply",
-                                            state.issues.first(),
+                                        MenuItem.Nav(
+                                            label = "Cannot apply",
+                                            subLabel = state.issues.first(),
                                             icon = pixelIcon(R.drawable.ic_pixel_warning),
                                             subLabelMaxLines = 2,
                                         ) {
@@ -189,8 +199,9 @@ internal fun HardwareEqSettingsScreen(
                         Screen.HardwareEqPresets.route -> {
                             if (state.devices.size > 1)
                                 add(
-                                    NavigationItem(
-                                        "Select DAC",
+                                    MenuItem.Choice(
+                                        label = "Select DAC",
+                                        subLabel = target?.caps?.name ?: "None",
                                         icon = pixelIcon(R.drawable.ic_pixel_usb),
                                         enabled = !state.busy,
                                     ) {
@@ -199,8 +210,8 @@ internal fun HardwareEqSettingsScreen(
                                 )
 
                             add(
-                                NavigationItem(
-                                    "Load from DAC",
+                                MenuItem.Action(
+                                    label = "Load from DAC",
                                     icon = pixelIcon(R.drawable.ic_pixel_download),
                                     enabled = !state.busy && state.permission,
                                 ) {
@@ -209,8 +220,8 @@ internal fun HardwareEqSettingsScreen(
                                 }
                             )
                             add(
-                                NavigationItem(
-                                    "Load preset",
+                                MenuItem.Nav(
+                                    label = "Load preset",
                                     icon = pixelIcon(R.drawable.ic_pixel_folder),
                                     enabled = editable,
                                 ) {
@@ -218,8 +229,8 @@ internal fun HardwareEqSettingsScreen(
                                 }
                             )
                             add(
-                                NavigationItem(
-                                    "Save as preset",
+                                MenuItem.Action(
+                                    label = "Save as preset",
                                     icon = pixelIcon(R.drawable.ic_pixel_save),
                                     enabled = editable,
                                 ) {
@@ -230,8 +241,8 @@ internal fun HardwareEqSettingsScreen(
 
                         Screen.HardwareEqBands.route -> {
                             add(
-                                NavigationItem(
-                                    "Response graph",
+                                MenuItem.Nav(
+                                    label = "Response graph",
                                     icon = pixelIcon(R.drawable.ic_pixel_graph),
                                 ) {
                                     nav.navigate(Screen.HardwareEqGraphPage.route)
@@ -239,11 +250,11 @@ internal fun HardwareEqSettingsScreen(
                             )
                             state.draft.bands.forEachIndexed { index, band ->
                                 add(
-                                    NavigationItem(
-                                        "Band ${index + 1}",
-                                        if (!band.enabled) "Off · ${band.type.displayName}"
-                                        else
-                                            "${band.frequency.toInt()} Hz · ${formatEqGain(band.gain)} · ${band.type.displayName}",
+                                    MenuItem.Nav(
+                                        label = "Band ${index + 1}",
+                                        subLabel =
+                                            if (!band.enabled) "Off · ${band.type.displayName}"
+                                            else "${band.frequency.toInt()} Hz · ${formatEqGain(band.gain)} · ${band.type.displayName}",
                                         icon = pixelIcon(R.drawable.ic_pixel_sliders),
                                         key = "dac-band-${band.id}",
                                         enabled = editable,
@@ -253,12 +264,12 @@ internal fun HardwareEqSettingsScreen(
                                 )
                             }
                             add(
-                                NavigationItem(
-                                    "Add band",
+                                MenuItem.Action(
+                                    label = "Add band",
                                     icon = pixelIcon(R.drawable.ic_pixel_add),
                                     enabled =
                                         editable &&
-                                                state.draft.bands.size < (target?.caps?.bands ?: 0),
+                                            state.draft.bands.size < (target?.caps?.bands ?: 0),
                                     onClick = model::addBand,
                                 )
                             )
@@ -354,13 +365,15 @@ internal fun HardwareEqSettingsScreen(
     if (bandIndex in state.draft.bands.indices && target != null && editable) {
         val band = state.draft.bands[bandIndex]
         val limits = bandLimits(target, band)
+        val bandResponse = rememberDacResponseDb(state.draft)
         fun update(updated: EqBand) {
             val pass = runCatching { updated.type.dacType().isPass }.getOrDefault(false)
             model.updateBand(bandIndex, if (pass) updated.copy(gain = 0f) else updated)
         }
         WheelEqBandEditor(
             title = "DAC band ${bandIndex + 1}",
-            band = band,
+            preset = state.draft,
+            bandIndex = bandIndex,
             onChange = ::update,
             onRemove = {
                 model.removeBand(bandIndex)
@@ -368,6 +381,7 @@ internal fun HardwareEqSettingsScreen(
             },
             onDismiss = { nav.popBackStack() },
             limits = limits,
+            responseDb = bandResponse,
         )
     }
     if (
@@ -380,24 +394,19 @@ internal fun HardwareEqSettingsScreen(
     }
     number?.let { edit -> EqNumberEditor(edit) { number = null } }
     if (page == Screen.HardwareEqGraphPage.route) {
-        val response =
-            remember(state.draft) {
-                runCatching {
-                    val profile = state.draft.dacProfile()
-                    Dsp.responseDb(profile.bands, Dsp.FreqGrid(Dsp.logFreqs(301)))
-                        .map { (it + state.draft.preamp).toFloat() }
-                        .toFloatArray()
-                }
-                    .getOrNull()
-            }
-        ReadingScreen("DAC response", { nav.popBackStack() }) {
-            if (response != null)
+        val response = rememberDacResponseDb(state.draft)
+        if (response != null) {
+            BaseScreen("DAC response", { nav.popBackStack() }) {
                 EqBodePlot(
-                    state.draft, Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f), response
+                    preset = state.draft,
+                    modifier = Modifier.fillMaxSize(),
+                    responseDb = response,
                 )
-            else Text("This filter has no valid response. Adjust gain or Q before applying.")
+            }
+        } else {
+            ReadingScreen("DAC response", { nav.popBackStack() }) {
+                Text("This filter has no valid response. Adjust gain or Q before applying.")
+            }
         }
     }
     if (page == Screen.HardwareEqDevice.route) {
@@ -411,3 +420,15 @@ internal fun HardwareEqSettingsScreen(
         }
     }
 }
+
+@Composable
+private fun rememberDacResponseDb(preset: EqPreset): FloatArray? =
+    remember(preset) {
+        runCatching {
+            val profile = preset.dacProfile()
+            Dsp.responseDb(profile.bands, Dsp.FreqGrid(Dsp.logFreqs(301)))
+                .map { (it + preset.preamp).toFloat() }
+                .toFloatArray()
+        }
+            .getOrNull()
+    }

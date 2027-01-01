@@ -23,8 +23,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pxr.cymatic.R
 import com.pxr.cymatic.ui.components.common.ReadingScreen
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
@@ -76,20 +76,20 @@ internal fun VersionSettingsScreen(
             onBackClick = { navController.popBackStack() },
             modifier = modifier,
         ) {
-            NavigationList(
+            MenuList(
                 buildList {
                     add(
-                        NavigationItem(
-                            "Current version",
-                            "${currentVersion.name} (${currentVersion.code})",
+                        MenuItem.Action(
+                            label = "Current version",
+                            subLabel = "${currentVersion.name} (${currentVersion.code})",
                             icon = pixelIcon(R.drawable.ic_pixel_tag),
                             enabled = false,
                         )
                     )
                     add(
-                        NavigationItem(
-                            "Check updates",
-                            if (model.isChecking) "Checking" else null,
+                        MenuItem.Action(
+                            label = "Check updates",
+                            subLabel = if (model.isChecking) "Checking" else null,
                             icon = pixelIcon(R.drawable.ic_pixel_refresh),
                             enabled = !model.isChecking,
                             onClick = ::checkUpdates,
@@ -97,31 +97,32 @@ internal fun VersionSettingsScreen(
                     )
                     model.latestRelease?.let { release ->
                         add(
-                            NavigationItem(
-                                "Latest version",
-                                release.versionName,
+                            MenuItem.Action(
+                                label = "Latest version",
+                                subLabel = release.versionName,
                                 icon = pixelIcon(R.drawable.ic_pixel_tag),
                                 enabled = false,
                             )
                         )
                         add(
-                            NavigationItem("GitHub", icon = pixelIcon(R.drawable.ic_pixel_github)) {
+                            MenuItem.Nav("GitHub", icon = pixelIcon(R.drawable.ic_pixel_github)) {
                                 openUrl(context, release.versionUrl)
                             }
                         )
                         add(
-                            NavigationItem(
-                                "Changelog",
+                            MenuItem.Nav(
+                                label = "Changelog",
                                 icon = pixelIcon(R.drawable.ic_pixel_document),
                             ) {
                                 navController.navigate(Screen.Changelog.route)
                             }
                         )
                         add(
-                            NavigationItem(
-                                "Download",
-                                if (release.apkUrl == null) "No APK available"
-                                else model.downloadStatus,
+                            MenuItem.Action(
+                                label = "Download",
+                                subLabel =
+                                    if (release.apkUrl == null) "No APK available"
+                                    else model.downloadStatus,
                                 icon = pixelIcon(R.drawable.ic_pixel_download),
                                 enabled = release.apkUrl != null && !model.isDownloading,
                             ) {
@@ -131,8 +132,8 @@ internal fun VersionSettingsScreen(
                     }
                     if (model.downloadedApkUri != null)
                         add(
-                            NavigationItem(
-                                "Install update",
+                            MenuItem.Action(
+                                label = "Install update",
                                 icon = pixelIcon(R.drawable.ic_pixel_check),
                             ) {
                                 installApk(
@@ -143,9 +144,9 @@ internal fun VersionSettingsScreen(
                         )
                     model.errorMessage?.let {
                         add(
-                            NavigationItem(
-                                "Update status",
-                                it,
+                            MenuItem.Action(
+                                label = "Update status",
+                                subLabel = it,
                                 icon = pixelIcon(R.drawable.ic_pixel_warning),
                                 enabled = false,
                             )

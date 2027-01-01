@@ -1,7 +1,6 @@
 package com.pxr.cymatic.ui.screens.settings.eq
 
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,7 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.pxr.cymatic.R
 import com.pxr.cymatic.data.model.EqPreset
+import com.pxr.cymatic.ui.components.common.ConfirmAction
 import com.pxr.cymatic.ui.components.common.ReadingScreen
+import com.pxr.cymatic.ui.components.common.WheelConfirmSheet
 import com.pxr.cymatic.ui.components.common.WheelContextMenu
 import com.pxr.cymatic.ui.components.common.WheelTextEditor
 import com.pxr.cymatic.ui.components.eq.EqBodePlot
@@ -19,6 +20,8 @@ import com.pxr.cymatic.ui.components.eq.EqNumberEdit
 import com.pxr.cymatic.ui.components.eq.EqNumberEditor
 import com.pxr.cymatic.ui.components.eq.WheelEqBandEditor
 import com.pxr.cymatic.ui.components.eq.formatEqGain
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.list.NavigationItem
 import com.pxr.cymatic.ui.components.list.NavigationList
 import com.pxr.cymatic.ui.components.pixelIcon
@@ -49,47 +52,46 @@ internal fun WheelEqSettingsScreen(
 
     if (pageRoute == Screen.EQSettings.route) {
         BaseScreen(title = "Equalizer", onBackClick = { nav.popBackStack() }, modifier = modifier) {
-            NavigationList(
+            MenuList(
                 buildList {
                     add(
-                        NavigationItem(
-                            "EQ target",
-                            "Player",
+                        MenuItem.Choice(
+                            label = "EQ target",
+                            subLabel = "Player",
                             icon = pixelIcon(R.drawable.ic_pixel_device),
                             onClick = onHardwareEq,
                         )
                     )
                     add(
-                        NavigationItem(
-                            "Enabled",
-                            if (state.eqEnabled) "On" else "Off",
+                        MenuItem.Toggle(
+                            label = "Enabled",
                             icon = pixelIcon(R.drawable.ic_pixel_power),
                             checked = state.eqEnabled,
-                        ) {
-                            viewModel.setEnabled(!state.eqEnabled)
+                        ) { enabled ->
+                            viewModel.setEnabled(enabled)
                         }
                     )
                     add(
-                        NavigationItem(
-                            "Preset",
-                            state.selectedPresetName,
+                        MenuItem.Nav(
+                            label = "Preset",
+                            subLabel = state.selectedPresetName,
                             icon = pixelIcon(R.drawable.ic_pixel_sliders),
                         ) {
                             nav.navigate(Screen.EqPresets.route)
                         }
                     )
                     add(
-                        NavigationItem(
-                            "Response graph",
+                        MenuItem.Nav(
+                            label = "Response graph",
                             icon = pixelIcon(R.drawable.ic_pixel_graph),
                         ) {
                             nav.navigate(Screen.EqGraphPage.route)
                         }
                     )
                     add(
-                        NavigationItem(
-                            "Preamp",
-                            formatEqGain(preset.preamp),
+                        MenuItem.Value(
+                            label = "Preamp",
+                            subLabel = formatEqGain(preset.preamp),
                             icon = pixelIcon(R.drawable.ic_pixel_speaker),
                         ) {
                             number =
@@ -104,9 +106,9 @@ internal fun WheelEqSettingsScreen(
                         }
                     )
                     add(
-                        NavigationItem(
-                            "Bands",
-                            "${preset.bands.size}",
+                        MenuItem.Nav(
+                            label = "Bands",
+                            subLabel = "${preset.bands.size}",
                             icon = pixelIcon(R.drawable.ic_pixel_equalizer),
                         ) {
                             nav.navigate(Screen.EqBands.route)
@@ -119,13 +121,13 @@ internal fun WheelEqSettingsScreen(
 
     if (pageRoute == Screen.EqBands.route) {
         BaseScreen("Bands", { nav.popBackStack() }) {
-            NavigationList(
+            MenuList(
                 buildList {
                     preset.bands.forEachIndexed { index, band ->
                         add(
-                            NavigationItem(
-                                "Band ${index + 1}",
-                                "${band.frequency.toInt()} Hz · ${formatEqGain(band.gain)}",
+                            MenuItem.Nav(
+                                label = "Band ${index + 1}",
+                                subLabel = "${band.frequency.toInt()} Hz · ${formatEqGain(band.gain)}",
                                 icon = pixelIcon(R.drawable.ic_pixel_sliders),
                                 key = band.id,
                             ) {
@@ -134,8 +136,8 @@ internal fun WheelEqSettingsScreen(
                         )
                     }
                     add(
-                        NavigationItem(
-                            "Add band",
+                        MenuItem.Action(
+                            label = "Add band",
                             icon = pixelIcon(R.drawable.ic_pixel_add),
                             enabled = preset.bands.size < EqViewModel.MAX_BANDS,
                             onClick = viewModel::addBand,
@@ -239,11 +241,15 @@ internal fun WheelEqSettingsScreen(
     }
 
     presetToDelete?.let { target ->
-        WheelContextMenu(
+        WheelConfirmSheet(
             title = "Delete preset?",
-            items =
+            message = "Delete \"$target\" permanently.",
+            actions =
                 listOf(
-                    NavigationItem("Delete $target", icon = pixelIcon(R.drawable.ic_pixel_delete)) {
+                    ConfirmAction(
+                        label = "Delete",
+                        destructive = true,
+                    ) {
                         viewModel.deletePreset(target)
                         presetToDelete = null
                     }
@@ -256,7 +262,8 @@ internal fun WheelEqSettingsScreen(
         val index = bandIndex
         WheelEqBandEditor(
             title = "Band ${index + 1}",
-            band = preset.bands[index],
+            preset = preset,
+            bandIndex = index,
             onChange = { viewModel.updateBand(index, it) },
             onRemove = {
                 viewModel.removeBand(index)
@@ -275,12 +282,10 @@ internal fun WheelEqSettingsScreen(
     number?.let { edit -> EqNumberEditor(edit) { number = null } }
 
     if (pageRoute == Screen.EqGraphPage.route) {
-        ReadingScreen("Response graph", { nav.popBackStack() }) {
+        BaseScreen("Response graph", { nav.popBackStack() }) {
             EqBodePlot(
-                preset,
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                preset = preset,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }

@@ -15,8 +15,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pxr.cymatic.R
 import com.pxr.cymatic.ui.components.common.ReadingScreen
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
@@ -38,22 +38,22 @@ internal fun VersionSettingsScreen(
             onBackClick = { navController.popBackStack() },
             modifier = modifier,
         ) {
-            NavigationList(
+            MenuList(
                 listOf(
-                    NavigationItem(
-                        "Current version",
-                        "${currentVersion.name} (${currentVersion.code})",
+                    MenuItem.Action(
+                        label = "Current version",
+                        subLabel = "${currentVersion.name} (${currentVersion.code})",
                         icon = pixelIcon(R.drawable.ic_pixel_tag),
                         enabled = false,
                     ),
-                    NavigationItem(
-                        "Distribution",
-                        "Google Play",
+                    MenuItem.Action(
+                        label = "Distribution",
+                        subLabel = "Google Play",
                         icon = pixelIcon(R.drawable.ic_pixel_check),
                         enabled = false,
                     ),
-                    NavigationItem(
-                        "GitHub",
+                    MenuItem.Nav(
+                        label = "GitHub",
                         icon = pixelIcon(R.drawable.ic_pixel_github),
                     ) {
                         context.startActivity(

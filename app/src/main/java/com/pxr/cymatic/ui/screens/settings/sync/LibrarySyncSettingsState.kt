@@ -11,16 +11,6 @@ import com.pxr.cymatic.sync.SyncLayout
 import com.pxr.cymatic.sync.SyncNetwork
 import com.pxr.cymatic.sync.SyncProgress
 
-internal val syncIntervals =
-    linkedMapOf(
-        1L to "Every hour",
-        6L to "Every 6 hours",
-        12L to "Every 12 hours",
-        24L to "Daily",
-        72L to "Every 3 days",
-        168L to "Weekly",
-    )
-
 internal enum class SyncSetupStep {
     CONNECTION,
     FOLDER,
@@ -57,6 +47,7 @@ internal data class RemoteSourceSummary(
                 compatibilityError != null -> "$providerLabel · Version mismatch"
                 !hasCredentials || config.lastError == "auth" -> "$providerLabel · Sign in required"
                 config.lastError == "unreachable" -> "$providerLabel · Unreachable"
+                catalog != null -> "$providerLabel · ${catalog.tracks.size} songs"
                 else -> providerLabel
             }
 
@@ -286,18 +277,3 @@ internal fun syncFolderLabel(uri: String): String = runCatching {
     }
 }
     .getOrDefault("Selected folder")
-
-internal fun syncLayoutExample(layout: SyncLayout): String =
-    when (layout) {
-        SyncLayout.FLAT -> "Artist - Track.ext"
-        SyncLayout.ARTIST_ALBUM_TRACKS -> "Artist / Album / Track.ext"
-        SyncLayout.ALBUM_TRACKS -> "Album / Track.ext"
-        SyncLayout.PLAYLIST_TRACKS -> "Playlist / Track.ext"
-    }
-
-internal fun syncNetworkLabel(network: SyncNetwork): String =
-    when (network) {
-        SyncNetwork.NEVER -> "Off · sync manually"
-        SyncNetwork.WIFI -> "Wi-Fi only"
-        SyncNetwork.ANY -> "Wi-Fi or mobile data"
-    }

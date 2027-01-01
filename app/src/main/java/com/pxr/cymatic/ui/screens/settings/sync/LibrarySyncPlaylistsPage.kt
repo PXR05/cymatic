@@ -20,8 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pxr.cymatic.R
 import com.pxr.cymatic.ui.components.common.WheelContextMenu
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.locals.LocalNavController
 import com.pxr.cymatic.ui.navigation.Screen
@@ -44,13 +45,14 @@ internal fun SyncPlaylistsPage(
     SyncSettingsPage("Offline playlists", onDismiss) {
         Column(Modifier.fillMaxSize()) {
             if (playlists.isEmpty()) {
-                SyncSettingsList(
+                MenuList(
                     listOf(
-                        SyncSetting(
-                            if (state.refreshingCatalog) "Loading…" else "Reload playlists",
-                            if (state.catalog == null)
-                                "Connect to load your playlists"
-                            else "No playlists found",
+                        MenuItem.Action(
+                            label = if (state.refreshingCatalog) "Loading…" else "Reload playlists",
+                            subLabel =
+                                if (state.catalog == null)
+                                    "Connect to load your playlists"
+                                else "No playlists found",
                             enabled = state.connected && !state.running && !state.saving,
                             onClick = onRefresh,
                         )
@@ -58,19 +60,20 @@ internal fun SyncPlaylistsPage(
                     Modifier.weight(1f),
                 )
             } else {
-                NavigationList(
+                MenuList(
                     playlists.map { playlist ->
-                        NavigationItem(
-                            playlist.name.ifBlank { "Unnamed playlist" },
-                            "${if (playlist.id in selection) "Selected" else "Not selected"} · ${playlist.trackIds.size} tracks",
+                        val isSelected = playlist.id in selection
+                        MenuItem.Toggle(
+                            label = playlist.name.ifBlank { "Unnamed playlist" },
+                            subLabel = "${playlist.trackIds.size} tracks",
                             enabled = enabled,
                             key = playlist.id,
-                            checked = playlist.id in selection,
+                            checked = isSelected,
                             onLongClick = { showActions = true },
-                            onClick = {
+                            onToggle = { checked ->
                                 onChange(
-                                    if (playlist.id in selection) selection - playlist.id
-                                    else selection + playlist.id
+                                    if (checked) selection + playlist.id
+                                    else selection - playlist.id
                                 )
                             },
                         )

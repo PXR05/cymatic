@@ -23,10 +23,11 @@ import com.pxr.cymatic.audio.usb.UsbPlaybackState
 import com.pxr.cymatic.audio.usb.dsdSettingsKey
 import com.pxr.cymatic.data.store.DsdUsbMode
 import com.pxr.cymatic.data.store.UsbPlaybackSettings
+import com.pxr.cymatic.ui.components.common.ChoiceOption
 import com.pxr.cymatic.ui.components.common.ReadingScreen
-import com.pxr.cymatic.ui.components.common.WheelContextMenu
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.common.WheelChoicePicker
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalMediaController
@@ -89,24 +90,25 @@ internal fun UsbSettingsScreen(
         }
     if (deviceName == null && !backgroundHelp) {
         BaseScreen("USB audio", { nav.popBackStack() }, modifier = modifier) {
-            NavigationList(
+            MenuList(
                 buildList {
                     add(
-                        NavigationItem(
-                            "Direct USB",
-                            playbackLabel,
+                        MenuItem.Toggle(
+                            label = "Direct USB",
+                            subLabel = playbackLabel,
                             icon = pixelIcon(R.drawable.ic_pixel_usb),
                             enabled = !state.probing,
                             checked = enabled,
-                        ) {
-                            scope.launch { UsbPlaybackSettings.setEnabled(!enabled) }
+                        ) { checked ->
+                            scope.launch { UsbPlaybackSettings.setEnabled(checked) }
                         }
                     )
                     add(
-                        NavigationItem(
-                            "Background playback",
-                            if (batteryExempt) "Unrestricted · keeps playing when hidden"
-                            else "Battery optimized · may stop when hidden",
+                        MenuItem.Nav(
+                            label = "Background playback",
+                            subLabel =
+                                if (batteryExempt) "Unrestricted · keeps playing when hidden"
+                                else "Battery optimized · may stop when hidden",
                             icon = pixelIcon(R.drawable.ic_pixel_battery),
                             key = "background-playback",
                         ) {
@@ -114,9 +116,9 @@ internal fun UsbSettingsScreen(
                         }
                     )
                     add(
-                        NavigationItem(
-                            "Device steps",
-                            "${BackgroundPlaybackGuide.manufacturerLabel()} · keep Cymatic alive",
+                        MenuItem.Nav(
+                            label = "Device steps",
+                            subLabel = "${BackgroundPlaybackGuide.manufacturerLabel()} · keep Cymatic alive",
                             icon = pixelIcon(R.drawable.ic_pixel_device),
                             key = "background-steps",
                         ) {
@@ -125,9 +127,9 @@ internal fun UsbSettingsScreen(
                     )
                     if (report?.devices.isNullOrEmpty()) {
                         add(
-                            NavigationItem(
-                                "DAC",
-                                if (state.inspecting) "Searching" else "Not connected",
+                            MenuItem.Action(
+                                label = "DAC",
+                                subLabel = if (state.inspecting) "Searching" else "Not connected",
                                 icon = pixelIcon(R.drawable.ic_pixel_diamond),
                                 enabled = false,
                             )
@@ -135,24 +137,31 @@ internal fun UsbSettingsScreen(
                     }
                     report?.devices?.forEach { device ->
                         add(
-                            NavigationItem(
-                                device.label,
-                                when {
-                                    state.permissionDeviceId == device.device.deviceId ->
-                                        "Waiting for access"
-
-                                    !device.permission -> "Allow USB access"
-                                    else -> "Connected · ${device.protocolLabel()}"
-                                },
-                                icon = pixelIcon(R.drawable.ic_pixel_diamond),
-                                key = device.device.deviceName,
-                                enabled = canOperate,
-                            ) {
-                                if (device.permission) {
+                            if (device.permission) {
+                                MenuItem.Nav(
+                                    label = device.label,
+                                    subLabel = "Connected · ${device.protocolLabel()}",
+                                    icon = pixelIcon(R.drawable.ic_pixel_diamond),
+                                    key = device.device.deviceName,
+                                    enabled = canOperate,
+                                ) {
                                     nav.navigate(
                                         Screen.UsbDeviceReport.createRoute(device.device.deviceName)
                                     )
-                                } else model.inspectDevice(device.device)
+                                }
+                            } else {
+                                MenuItem.Action(
+                                    label = device.label,
+                                    subLabel =
+                                        if (state.permissionDeviceId == device.device.deviceId)
+                                            "Waiting for access"
+                                        else "Allow USB access",
+                                    icon = pixelIcon(R.drawable.ic_pixel_diamond),
+                                    key = device.device.deviceName,
+                                    enabled = canOperate,
+                                ) {
+                                    model.inspectDevice(device.device)
+                                }
                             }
                         )
                         if (device.permission) {
@@ -162,9 +171,9 @@ internal fun UsbSettingsScreen(
                                     it.name == dsdModes["USB_DSD_MODE_$deviceKey"]
                                 } ?: DsdUsbMode.AUTO
                             add(
-                                NavigationItem(
-                                    "DSD output",
-                                    mode.label,
+                                MenuItem.Choice(
+                                    label = "DSD output",
+                                    subLabel = mode.label,
                                     icon = pixelIcon(R.drawable.ic_pixel_wave),
                                     key = "dsd-${device.device.deviceName}",
                                     enabled = canOperate,
@@ -176,7 +185,7 @@ internal fun UsbSettingsScreen(
                                 state.probeReports
                                     .filter {
                                         it.optInt("vendorId") == device.device.vendorId &&
-                                                it.optInt("productId") == device.device.productId
+                                            it.optInt("productId") == device.device.productId
                                     }
                                     .takeLast(2)
                             val checkLabel =
@@ -189,9 +198,9 @@ internal fun UsbSettingsScreen(
                                     else -> "Pauses playback · 4 s silence"
                                 }
                             add(
-                                NavigationItem(
-                                    "Check DAC",
-                                    checkLabel,
+                                MenuItem.Action(
+                                    label = "Check DAC",
+                                    subLabel = checkLabel,
                                     icon = pixelIcon(R.drawable.ic_pixel_check),
                                     key = "check-${device.device.deviceName}",
                                     enabled = canOperate && (controller != null || !active),
@@ -205,27 +214,27 @@ internal fun UsbSettingsScreen(
                     }
                     if (state.probing) {
                         add(
-                            NavigationItem(
-                                "Cancel",
-                                "Stop check",
+                            MenuItem.Action(
+                                label = "Cancel",
+                                subLabel = "Stop check",
                                 icon = pixelIcon(R.drawable.ic_pixel_close),
                                 onClick = model::cancelProbe,
                             )
                         )
                     }
                     add(
-                        NavigationItem(
-                            "Refresh",
-                            if (state.inspecting) "Updating" else "Update connected DACs",
+                        MenuItem.Action(
+                            label = "Refresh",
+                            subLabel = if (state.inspecting) "Updating" else "Update connected DACs",
                             icon = pixelIcon(R.drawable.ic_pixel_refresh),
                             enabled = canOperate,
                             onClick = model::refresh,
                         )
                     )
                     add(
-                        NavigationItem(
-                            "Export",
-                            if (state.exporting) "Saving" else "Save full report",
+                        MenuItem.Action(
+                            label = "Export",
+                            subLabel = if (state.exporting) "Saving" else "Save full report",
                             icon = pixelIcon(R.drawable.ic_pixel_upload),
                             enabled = report != null && canOperate && !state.exporting,
                         ) {
@@ -236,26 +245,32 @@ internal fun UsbSettingsScreen(
             )
         }
     }
-    dsdDevice?.let { (deviceKey, label) ->
-        val selected = dsdModes["USB_DSD_MODE_$deviceKey"] ?: DsdUsbMode.AUTO.name
-        val items =
-            DsdUsbMode.entries.map { mode ->
-                NavigationItem(
-                    mode.label,
-                    if (mode.name == selected) "Selected"
-                    else
-                        when (mode) {
-                            DsdUsbMode.AUTO -> "PCM unless the DAC is verified"
-                            DsdUsbMode.PCM -> "Works with PCM-only DACs"
-                            DsdUsbMode.DOP -> "Use with a DoP-capable DAC"
-                        },
-                    checked = mode.name == selected,
-                ) {
-                    scope.launch { UsbPlaybackSettings.setDsdMode(deviceKey, mode) }
-                    dsdDevice = null
-                }
-            }
-        WheelContextMenu("DSD output", items, { dsdDevice = null })
+    dsdDevice?.let { (deviceKey, _) ->
+        val selected =
+            DsdUsbMode.entries.firstOrNull {
+                it.name == dsdModes["USB_DSD_MODE_$deviceKey"]
+            } ?: DsdUsbMode.AUTO
+        WheelChoicePicker(
+            title = "DSD output",
+            options =
+                DsdUsbMode.entries.map { mode ->
+                    ChoiceOption(
+                        value = mode,
+                        label = mode.label,
+                        helper =
+                            when (mode) {
+                                DsdUsbMode.AUTO -> "PCM unless the DAC is verified"
+                                DsdUsbMode.PCM -> "Works with PCM-only DACs"
+                                DsdUsbMode.DOP -> "Use with a DoP-capable DAC"
+                            },
+                    )
+                },
+            selected = selected,
+            onSelect = { mode ->
+                scope.launch { UsbPlaybackSettings.setDsdMode(deviceKey, mode) }
+            },
+            onDismiss = { dsdDevice = null },
+        )
     }
     if (deviceName != null || backgroundHelp) {
         val device = report?.devices?.firstOrNull { it.device.deviceName == deviceName }

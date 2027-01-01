@@ -8,97 +8,117 @@ import androidx.compose.runtime.setValue
 import com.pxr.cymatic.R
 import com.pxr.cymatic.sync.AudioStreamCapabilities
 import com.pxr.cymatic.sync.SyncContentMode
-import com.pxr.cymatic.ui.components.common.WheelContextMenu
-import com.pxr.cymatic.ui.components.list.NavigationItem
+import com.pxr.cymatic.ui.components.common.ChoiceOption
+import com.pxr.cymatic.ui.components.common.ConfirmAction
+import com.pxr.cymatic.ui.components.common.WheelChoicePicker
+import com.pxr.cymatic.ui.components.common.WheelConfirmSheet
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 
-private val streamingQualityOptions =
+private data class QualityChoice(
+    val shortLabel: String,
+    val label: String,
+    val transcodeOnMetered: Boolean,
+    val bitrateKbps: Int,
+)
+
+private val mobileQualityChoices =
     listOf(
-        "Original" to (false to 192),
-        "MP3 128 kbps on mobile data" to (true to 128),
-        "MP3 192 kbps on mobile data" to (true to 192),
-        "MP3 256 kbps on mobile data" to (true to 256),
-        "MP3 320 kbps on mobile data" to (true to 320),
+        QualityChoice("Original", "Original", false, 192),
+        QualityChoice("128k", "128k", true, 128),
+        QualityChoice("192k", "192k", true, 192),
+        QualityChoice("256k", "256k", true, 256),
+        QualityChoice("320k", "320k", true, 320),
     )
+
+private fun offlineModeLabel(mode: SyncContentMode): String =
+    when (mode) {
+        SyncContentMode.NONE -> "None"
+        SyncContentMode.SELECTED_PLAYLISTS -> "Selected playlists"
+        SyncContentMode.ALL -> "All music"
+    }
 
 @Composable
 internal fun RemoteSourcePage(
     state: RemoteSourceState,
     onDismiss: () -> Unit,
     onConnection: () -> Unit,
-    onLibrary: () -> Unit,
+    onRefresh: () -> Unit,
+    onCancelRefresh: () -> Unit,
     onMode: (SyncContentMode) -> Unit,
     onPlaylists: () -> Unit,
     onDownload: () -> Unit,
     onStreamingQuality: (Boolean, Int) -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
-    onRemove: () -> Unit,
+    onRemove: (deleteDownloads: Boolean) -> Unit,
 ) {
-    var showDownloadsMenu by remember { mutableStateOf(false) }
+    var showOfflineModePicker by remember { mutableStateOf(false) }
+    var showQualityPicker by remember { mutableStateOf(false) }
+    var showRemoveConfirm by remember { mutableStateOf(false) }
 
     SyncSettingsPage(state.displayName, onDismiss) {
-        SyncSettingsList(
+        MenuList(
             buildList {
                 if (state.loading) {
-                    add(SyncSetting("Loading…", enabled = false))
+                    add(MenuItem.Action("Loading…", enabled = false))
                 } else {
                     val compatError =
                         state.config?.extras?.get(AudioStreamCapabilities.KEY_COMPATIBILITY_ERROR)
                             ?.takeIf { it.isNotBlank() }
                     if (compatError != null) {
                         add(
-                            SyncSetting(
-                                title = "Version mismatch",
-                                detail = compatError,
+                            MenuItem.Action(
+                                label = "Version mismatch",
+                                subLabel = compatError,
                                 enabled = false,
                                 icon = pixelIcon(R.drawable.ic_pixel_warning),
                             )
                         )
                     }
                     add(
-                        SyncSetting(
-                            title = if (state.connected) "Connection" else "Sign in",
-                            detail =
-                                if (state.connected) {
-                                    "${state.username} · ${syncHostLabel(state.url)}"
-                                } else {
-                                    "Sign in to load this library"
-                                },
+                        MenuItem.Toggle(
+                            label = "Enabled",
                             enabled = state.canEdit,
-                            icon = pixelIcon(if (state.connected) R.drawable.ic_pixel_link else R.drawable.ic_pixel_key),
-                            onClick = onConnection,
+                            checked = state.enabled,
+                            icon = pixelIcon(R.drawable.ic_pixel_power),
+                            onToggle = onToggleEnabled,
                         )
                     )
                     if (state.connected) {
                         add(
-                            SyncSetting(
-                                title = "Library",
-                                detail =
-                                    if (state.refreshingCatalog) "Refreshing…"
+                            MenuItem.Action(
+                                label = if (state.refreshingCatalog) "Stop refresh" else "Refresh library",
+                                subLabel =
+                                    if (state.refreshingCatalog) "Loading songs and playlists…"
                                     else
                                         state.catalog?.let {
                                             "${it.tracks.size} songs · ${it.playlists.size} playlists"
                                         } ?: "Load songs and playlists",
-                                enabled = !state.saving,
-                                icon = pixelIcon(R.drawable.ic_pixel_music_note),
-                                onClick = onLibrary,
+                                enabled = state.canEdit || state.refreshingCatalog,
+                                icon =
+                                    pixelIcon(
+                                        if (state.refreshingCatalog) R.drawable.ic_pixel_close
+                                        else R.drawable.ic_pixel_refresh
+                                    ),
+                                onClick = if (state.refreshingCatalog) onCancelRefresh else onRefresh,
                             )
                         )
                         add(
-                            SyncSetting(
-                                title = "Downloads",
-                                detail = state.musicLabel,
+                            MenuItem.Choice(
+                                label = "Offline mode",
+                                subLabel = offlineModeLabel(state.contentMode),
                                 enabled = state.canEdit,
                                 icon = pixelIcon(R.drawable.ic_pixel_download),
-                                onClick = { showDownloadsMenu = true },
+                                onClick = { showOfflineModePicker = true },
                             )
                         )
                         if (state.contentMode == SyncContentMode.SELECTED_PLAYLISTS) {
                             add(
-                                SyncSetting(
-                                    title = "Choose playlists",
-                                    detail =
-                                        if (state.refreshingCatalog) "Loading playlists…"
+                                MenuItem.Nav(
+                                    label = "Choose playlists",
+                                    subLabel =
+                                        if (state.refreshingCatalog) "Loading…"
                                         else "${state.selection.size} selected",
                                     enabled = state.canEdit,
                                     icon = pixelIcon(R.drawable.ic_pixel_playlist),
@@ -106,47 +126,68 @@ internal fun RemoteSourcePage(
                                 )
                             )
                         }
+                        if (state.contentMode != SyncContentMode.NONE) {
+                            add(
+                                MenuItem.Action(
+                                    label = "Download now",
+                                    subLabel =
+                                        when (state.nextStep) {
+                                            SyncSetupStep.FOLDER ->
+                                                "Restore access to your custom folder"
+                                            SyncSetupStep.MUSIC -> "Choose playlists first"
+                                            else -> null
+                                        },
+                                    enabled = state.canEdit,
+                                    icon = pixelIcon(R.drawable.ic_pixel_download),
+                                    onClick = onDownload,
+                                )
+                            )
+                        }
                         if (state.provider.supportsTranscoding) {
                             val transcode = state.config?.transcodeOnMetered == true
                             val bitrate = state.config?.transcodeBitrateKbps ?: 192
-                            val currentLabel =
-                                if (!transcode) "Original"
-                                else "MP3 $bitrate kbps on mobile data"
+                            val currentQuality =
+                                mobileQualityChoices.firstOrNull {
+                                    it.transcodeOnMetered == transcode &&
+                                        (!transcode || it.bitrateKbps == bitrate)
+                                } ?: mobileQualityChoices.first()
                             add(
-                                SyncSetting(
-                                    title = "Streaming quality",
-                                    detail = currentLabel,
+                                MenuItem.Choice(
+                                    label = "Mobile quality",
+                                    subLabel = currentQuality.shortLabel,
                                     enabled = state.canEdit,
-                                    options = streamingQualityOptions.map { it.first },
-                                    selectedOption = currentLabel,
                                     icon = pixelIcon(R.drawable.ic_pixel_wifi),
-                                    onChoose = { chosen ->
-                                        val (metered, kbps) =
-                                            streamingQualityOptions.first { it.first == chosen }.second
-                                        onStreamingQuality(metered, kbps)
-                                    },
+                                    onClick = { showQualityPicker = true },
                                 )
                             )
                         }
                     }
                     add(
-                        SyncSetting(
-                            title = "Enabled",
-                            detail = if (state.enabled) "On" else "Off",
+                        MenuItem.Nav(
+                            label = "Connection",
+                            subLabel =
+                                if (state.connected) {
+                                    val host = syncHostLabel(state.url)
+                                    if (state.username.isNotBlank()) "${state.username} · $host"
+                                    else host
+                                } else {
+                                    "Sign in to load this library"
+                                },
                             enabled = state.canEdit,
-                            options = listOf("On", "Off"),
-                            selectedOption = if (state.enabled) "On" else "Off",
-                            icon = pixelIcon(R.drawable.ic_pixel_power),
-                            onChoose = { onToggleEnabled(it == "On") },
+                            icon =
+                                pixelIcon(
+                                    if (state.connected) R.drawable.ic_pixel_link
+                                    else R.drawable.ic_pixel_key
+                                ),
+                            onClick = onConnection,
                         )
                     )
                     add(
-                        SyncSetting(
-                            title = "Remove library",
-                            detail = "Disconnect and delete cached metadata",
+                        MenuItem.Destructive(
+                            label = "Remove library",
                             enabled = !state.saving,
                             icon = pixelIcon(R.drawable.ic_pixel_delete),
-                            onClick = onRemove,
+                            onClick = { showRemoveConfirm = true },
                         )
                     )
                 }
@@ -154,50 +195,84 @@ internal fun RemoteSourcePage(
         )
     }
 
-    if (showDownloadsMenu) {
-        WheelContextMenu(
-            title = "Downloads",
-            items =
-                buildList {
-                    SyncContentMode.entries.forEach { mode ->
-                        val selected = mode == state.contentMode
-                        add(
-                            NavigationItem(
-                                label = mode.label,
-                                subLabel = if (selected) "Selected" else null,
-                                checked = selected,
-                                enabled = state.canEdit,
-                                onClick = {
-                                    onMode(mode)
-                                    showDownloadsMenu = false
-                                },
-                            )
-                        )
-                    }
-                    if (state.contentMode != SyncContentMode.NONE || state.hasPinnedMusic) {
-                        add(
-                            NavigationItem(
-                                label = "Download now",
-                                subLabel =
-                                    when (state.nextStep) {
-                                        SyncSetupStep.FOLDER ->
-                                            "Restore access to your custom folder"
+    if (showOfflineModePicker) {
+        WheelChoicePicker(
+            title = "Offline mode",
+            options =
+                listOf(
+                    ChoiceOption(
+                        SyncContentMode.NONE,
+                        "None",
+                        "Stream only, or keep individual items offline",
+                    ),
+                    ChoiceOption(
+                        SyncContentMode.SELECTED_PLAYLISTS,
+                        "Selected playlists",
+                        "Keep chosen playlists downloaded",
+                    ),
+                    ChoiceOption(
+                        SyncContentMode.ALL,
+                        "All music",
+                        "Keep the entire library downloaded",
+                    ),
+                ),
+            selected = state.contentMode,
+            onSelect = onMode,
+            onDismiss = { showOfflineModePicker = false },
+        )
+    }
 
-                                        SyncSetupStep.MUSIC -> "Choose playlists first"
-                                        else ->
-                                            "Save ${state.musicLabel.lowercase()} for offline playback"
-                                    },
-                                icon = pixelIcon(R.drawable.ic_pixel_download),
-                                enabled = state.canEdit,
-                                onClick = {
-                                    showDownloadsMenu = false
-                                    onDownload()
-                                },
-                            )
-                        )
-                    }
+    if (showQualityPicker) {
+        val transcode = state.config?.transcodeOnMetered == true
+        val bitrate = state.config?.transcodeBitrateKbps ?: 192
+        val currentChoice =
+            mobileQualityChoices.firstOrNull {
+                it.transcodeOnMetered == transcode &&
+                    (!transcode || it.bitrateKbps == bitrate)
+            } ?: mobileQualityChoices.first()
+        WheelChoicePicker(
+            title = "Mobile quality",
+            options =
+                mobileQualityChoices.map { choice ->
+                    ChoiceOption(
+                        choice,
+                        choice.label,
+                        if (!choice.transcodeOnMetered) "Stream source files on mobile data"
+                        else "Transcode to MP3 ${choice.bitrateKbps} kbps on mobile data",
+                    )
                 },
-            onDismiss = { showDownloadsMenu = false },
+            selected = currentChoice,
+            onSelect = { choice ->
+                onStreamingQuality(choice.transcodeOnMetered, choice.bitrateKbps)
+            },
+            onDismiss = { showQualityPicker = false },
+        )
+    }
+
+    if (showRemoveConfirm) {
+        WheelConfirmSheet(
+            title = "Remove ${state.displayName}?",
+            message = "Songs from this library will be removed from Cymatic and local playlists.",
+            actions =
+                listOf(
+                    ConfirmAction(
+                        label = "Remove (keep downloads)",
+                        destructive = true,
+                        enabled = !state.saving,
+                    ) {
+                        showRemoveConfirm = false
+                        onRemove(false)
+                    },
+                    ConfirmAction(
+                        label = "Remove & delete downloads",
+                        destructive = true,
+                        enabled = !state.saving,
+                    ) {
+                        showRemoveConfirm = false
+                        onRemove(true)
+                    },
+                ),
+            onDismiss = { showRemoveConfirm = false },
         )
     }
 }

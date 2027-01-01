@@ -111,10 +111,11 @@ fun rememberWheelSelection(
     onSelect: (Int) -> Unit,
     selectableIndices: List<Int>? = null,
     onContext: (Int) -> Unit = {},
+    initialIndex: Int = 0,
 ): Int {
     val wheel = LocalWheelNavigation.current
     val overlay = LocalWheelOverlay.current
-    var selection by rememberSaveable { mutableIntStateOf(0) }
+    var selection by rememberSaveable { mutableIntStateOf(initialIndex.coerceAtLeast(0)) }
     var scrollDirection by remember { mutableIntStateOf(0) }
     val count by rememberUpdatedState(itemCount)
     val select by rememberUpdatedState(onSelect)

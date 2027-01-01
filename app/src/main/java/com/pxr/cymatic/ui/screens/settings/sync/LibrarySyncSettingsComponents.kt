@@ -10,10 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -21,61 +17,12 @@ import androidx.compose.ui.unit.sp
 import com.pxr.cymatic.R
 import com.pxr.cymatic.sync.SyncProgress
 import com.pxr.cymatic.ui.components.common.ReadingScreen
-import com.pxr.cymatic.ui.components.common.WheelContextMenu
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import java.util.Date
 import java.util.Locale
-
-internal data class SyncSetting(
-    val title: String,
-    val detail: String? = null,
-    val enabled: Boolean = true,
-    val options: List<String> = emptyList(),
-    val selectedOption: String? = detail,
-    val key: String = title,
-    val icon: (@Composable () -> Unit)? = null,
-    val onChoose: (String) -> Unit = {},
-    val onClick: () -> Unit = {},
-)
-
-@Composable
-internal fun SyncSettingsList(settings: List<SyncSetting>, modifier: Modifier = Modifier) {
-    var choice by remember { mutableStateOf<String?>(null) }
-    NavigationList(
-        settings.map { setting ->
-            NavigationItem(
-                setting.title,
-                setting.detail,
-                icon = setting.icon,
-                enabled = setting.enabled,
-                showIndicator = setting.enabled,
-                key = setting.key,
-            ) {
-                if (setting.options.isEmpty()) setting.onClick() else choice = setting.key
-            }
-        },
-        modifier,
-    )
-    settings
-        .firstOrNull { it.key == choice }
-        ?.let { setting ->
-            val options =
-                setting.options.map { option ->
-                    NavigationItem(
-                        option,
-                        if (option == setting.selectedOption) "Selected" else null,
-                        checked = option == setting.selectedOption,
-                    ) {
-                        setting.onChoose(option)
-                        choice = null
-                    }
-                }
-            WheelContextMenu(setting.title, options, { choice = null })
-        }
-}
 
 @Composable
 internal fun SyncSettingsPage(
@@ -158,19 +105,18 @@ internal fun SyncStatusPage(
     val items = buildList {
         add(
             if (isRunning) {
-                NavigationItem(
+                MenuItem.Action(
                     label =
                         if (isCancelling) "Stopping…"
                         else if (state.refreshingCatalog) "Stop refresh" else "Stop downloads",
                     subLabel = state.statusLabel,
                     icon = pixelIcon(R.drawable.ic_pixel_close),
                     enabled = !isCancelling,
-                    showIndicator = true,
                     key = "sync_action",
                     onClick = onCancel,
                 )
             } else {
-                NavigationItem(
+                MenuItem.Action(
                     label = "Sync now",
                     subLabel =
                         when {
@@ -182,7 +128,6 @@ internal fun SyncStatusPage(
                         },
                     icon = pixelIcon(R.drawable.ic_pixel_download),
                     enabled = state.canEdit && state.hasOfflineSelection,
-                    showIndicator = true,
                     key = "sync_action",
                     onClick = onStart,
                 )
@@ -190,7 +135,7 @@ internal fun SyncStatusPage(
         )
 
         add(
-            NavigationItem(
+            MenuItem.Nav(
                 label = "Browse offline music",
                 subLabel = "Music available without internet",
                 icon = pixelIcon(R.drawable.ic_pixel_offline),
@@ -200,12 +145,11 @@ internal fun SyncStatusPage(
         )
 
         add(
-            NavigationItem(
+            MenuItem.Action(
                 label = "Status",
                 subLabel = state.statusSummary,
                 icon = pixelIcon(R.drawable.ic_pixel_info),
                 enabled = false,
-                showIndicator = false,
                 key = "status",
             )
         )
@@ -251,13 +195,12 @@ internal fun SyncStatusPage(
                     else -> if (state.lastTime > 0) "Completed" else "No active transfer"
                 }
         add(
-            NavigationItem(
+            MenuItem.Action(
                 label = "Progress",
                 subLabel = progressText,
                 icon = pixelIcon(R.drawable.ic_pixel_download),
                 subLabelMaxLines = 4,
                 enabled = false,
-                showIndicator = false,
                 key = "progress",
             )
         )
@@ -266,8 +209,8 @@ internal fun SyncStatusPage(
         val lastRunText =
             if (state.lastTime > 0) {
                 DateFormat.getMediumDateFormat(context).format(Date(state.lastTime)) +
-                        " " +
-                        DateFormat.getTimeFormat(context).format(Date(state.lastTime))
+                    " " +
+                    DateFormat.getTimeFormat(context).format(Date(state.lastTime))
             } else {
                 null
             }
@@ -291,20 +234,19 @@ internal fun SyncStatusPage(
             .ifBlank { "No logs recorded" }
 
         add(
-            NavigationItem(
+            MenuItem.Action(
                 label = "Logs",
                 subLabel = logText,
                 icon = pixelIcon(R.drawable.ic_pixel_document),
                 subLabelMaxLines = 6,
                 enabled = false,
-                showIndicator = false,
                 key = "logs",
             )
         )
     }
 
-    SyncSettingsPage(if (state.refreshingCatalog) "Library refresh" else "Downloads", onDismiss) {
-        NavigationList(
+    SyncSettingsPage(if (state.refreshingCatalog) "Library refresh" else "Download queue", onDismiss) {
+        MenuList(
             items = items,
             modifier = Modifier.fillMaxSize(),
         )

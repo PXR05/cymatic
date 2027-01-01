@@ -32,8 +32,8 @@ import com.pxr.cymatic.R
 import com.pxr.cymatic.audio.resolveActiveOutput
 import com.pxr.cymatic.data.store.EqSettingsStore
 import com.pxr.cymatic.data.store.SettingsStore
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
@@ -178,40 +178,41 @@ fun PlaybackSettingsScreen(modifier: Modifier = Modifier) {
         onBackClick = { navController.popBackStack() },
         modifier = modifier,
     ) {
-        NavigationList(
+        MenuList(
             listOf(
-                NavigationItem(
-                    "Audio output",
-                    activeDevice.label,
+                MenuItem.Nav(
+                    label = "Audio output",
+                    subLabel = activeDevice.label,
                     icon = pixelIcon(R.drawable.ic_pixel_speaker),
                 ) {
                     openOutputSwitcher()
                 },
-                NavigationItem("USB audio", icon = pixelIcon(R.drawable.ic_pixel_usb)) {
+                MenuItem.Nav(
+                    label = "USB audio",
+                    icon = pixelIcon(R.drawable.ic_pixel_usb),
+                ) {
                     navController.navigate(Screen.UsbSettings.route)
                 },
-                NavigationItem(
-                    "App notifications",
-                    if (notificationsAllowed) "Allowed" else "Off",
+                MenuItem.Nav(
+                    label = "App notifications",
+                    subLabel = if (notificationsAllowed) "Allowed" else "Off",
                     icon = pixelIcon(R.drawable.ic_pixel_bell),
                 ) {
                     openNotificationSettings()
                 },
-                NavigationItem(
-                    "Auto-resume",
-                    if (resumeOnBt) "On" else "Off",
+                MenuItem.Toggle(
+                    label = "Auto-resume",
                     icon = pixelIcon(R.drawable.ic_pixel_repeat),
                     checked = resumeOnBt,
-                ) {
-                    scope.launch { SettingsStore.setResumeOnBluetoothReconnect(!resumeOnBt) }
+                ) { enabled ->
+                    scope.launch { SettingsStore.setResumeOnBluetoothReconnect(enabled) }
                 },
-                NavigationItem(
-                    "Fade in / out",
-                    if (fadeEnabled) "On" else "Off",
+                MenuItem.Toggle(
+                    label = "Fade in / out",
                     icon = pixelIcon(R.drawable.ic_pixel_wave),
                     checked = fadeEnabled,
-                ) {
-                    scope.launch { SettingsStore.setFadeEnabled(!fadeEnabled) }
+                ) { enabled ->
+                    scope.launch { SettingsStore.setFadeEnabled(enabled) }
                 },
             )
         )

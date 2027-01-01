@@ -134,11 +134,17 @@ fun ListItem(
             }
         }
         if (trailingContent != null) {
-            Box(Modifier.padding(start = 12.dp)) { trailingContent(secondaryLabelColor) }
+            Box(
+                modifier = Modifier.padding(start = 12.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                trailingContent(secondaryLabelColor)
+            }
         } else if (trailing != null) {
             Text(
                 text = trailing,
                 style = trailingFontStyle,
+                modifier = Modifier.padding(start = 12.dp),
             )
         }
     }

@@ -16,9 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.pxr.cymatic.R
 import com.pxr.cymatic.data.media.syncAudioFilesToDb
 import com.pxr.cymatic.data.store.SettingsStore
-import com.pxr.cymatic.ui.components.common.WheelContextMenu
-import com.pxr.cymatic.ui.components.list.NavigationItem
-import com.pxr.cymatic.ui.components.list.NavigationList
+import com.pxr.cymatic.ui.components.common.ConfirmAction
+import com.pxr.cymatic.ui.components.common.WheelConfirmSheet
+import com.pxr.cymatic.ui.components.list.MenuItem
+import com.pxr.cymatic.ui.components.list.MenuList
 import com.pxr.cymatic.ui.components.pixelIcon
 import com.pxr.cymatic.ui.components.screen.BaseScreen
 import com.pxr.cymatic.ui.locals.LocalNavController
@@ -38,7 +39,7 @@ internal fun WheelStorageSettingsScreen(
     val nav = LocalNavController.current
     val scope = rememberCoroutineScope()
     val scanAll by
-    SettingsStore.scanAllMediaFlow.collectAsState(initial = SettingsStore.currentScanAllMedia)
+        SettingsStore.scanAllMediaFlow.collectAsState(initial = SettingsStore.currentScanAllMedia)
     var scanning by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var removeDirectory by remember { mutableStateOf<String?>(null) }
@@ -55,12 +56,12 @@ internal fun WheelStorageSettingsScreen(
                     .onFailure { result = "Could not access that folder" }
         }
     BaseScreen(title = "Storage", onBackClick = { nav.popBackStack() }, modifier = modifier) {
-        NavigationList(
+        MenuList(
             buildList {
                 add(
-                    NavigationItem(
-                        "Scan status",
-                        result ?: if (scanning) "Scanning" else "Last scan details",
+                    MenuItem.Nav(
+                        label = "Scan status",
+                        subLabel = result ?: if (scanning) "Scanning" else "Last scan details",
                         icon = pixelIcon(R.drawable.ic_pixel_info),
                     ) {
                         nav.navigate(Screen.ScanStatus.route)
@@ -68,28 +69,27 @@ internal fun WheelStorageSettingsScreen(
                 )
                 if (!hasPermission)
                     add(
-                        NavigationItem(
-                            "Grant permission",
-                            "Storage access required",
+                        MenuItem.Action(
+                            label = "Grant permission",
+                            subLabel = "Storage access required",
                             icon = pixelIcon(R.drawable.ic_pixel_lock),
                             onClick = onGrantPermission,
                         )
                     )
                 add(
-                    NavigationItem(
-                        "Scan all media",
-                        if (scanAll) "On" else "Off",
+                    MenuItem.Toggle(
+                        label = "Scan all media",
                         icon = pixelIcon(R.drawable.ic_pixel_storage),
                         enabled = !scanning,
                         checked = scanAll,
-                    ) {
-                        scope.launch { SettingsStore.setScanAllMedia(!scanAll) }
+                    ) { enabled ->
+                        scope.launch { SettingsStore.setScanAllMedia(enabled) }
                     }
                 )
                 add(
-                    NavigationItem(
-                        "Rescan",
-                        if (scanning) "Scanning" else "Refresh local music",
+                    MenuItem.Action(
+                        label = "Rescan",
+                        subLabel = if (scanning) "Scanning" else "Refresh local music",
                         icon = pixelIcon(R.drawable.ic_pixel_refresh),
                         enabled = !scanning,
                     ) {
@@ -115,8 +115,8 @@ internal fun WheelStorageSettingsScreen(
                     }
                 )
                 add(
-                    NavigationItem(
-                        "Add directory",
+                    MenuItem.Action(
+                        label = "Add directory",
                         icon = pixelIcon(R.drawable.ic_pixel_folder_add),
                         enabled = !scanning,
                     ) {
@@ -125,10 +125,11 @@ internal fun WheelStorageSettingsScreen(
                 )
                 directories.forEach { directory ->
                     add(
-                        NavigationItem(
-                            Uri.parse(directory).lastPathSegment?.substringAfterLast(':')
-                                ?: directory,
-                            "Select to remove",
+                        MenuItem.Destructive(
+                            label =
+                                Uri.parse(directory).lastPathSegment?.substringAfterLast(':')
+                                    ?: directory,
+                            subLabel = "Remove from scan list",
                             icon = pixelIcon(R.drawable.ic_pixel_folder),
                             enabled = !scanning,
                             key = directory,
@@ -141,15 +142,21 @@ internal fun WheelStorageSettingsScreen(
         )
     }
     removeDirectory?.let { directory ->
-        WheelContextMenu(
-            "Remove directory?",
-            listOf(
-                NavigationItem("Remove", icon = pixelIcon(R.drawable.ic_pixel_delete)) {
-                    scope.launch { SettingsStore.removeScanDirectory(directory) }
-                    removeDirectory = null
-                }
-            ),
-            { removeDirectory = null },
+        val label = Uri.parse(directory).lastPathSegment?.substringAfterLast(':') ?: directory
+        WheelConfirmSheet(
+            title = "Remove directory?",
+            message = "Stop scanning $label for local music. Files on disk are kept.",
+            actions =
+                listOf(
+                    ConfirmAction(
+                        label = "Remove",
+                        destructive = true,
+                    ) {
+                        scope.launch { SettingsStore.removeScanDirectory(directory) }
+                        removeDirectory = null
+                    }
+                ),
+            onDismiss = { removeDirectory = null },
         )
     }
 }

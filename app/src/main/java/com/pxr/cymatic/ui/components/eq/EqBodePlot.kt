@@ -1,15 +1,21 @@
 package com.pxr.cymatic.ui.components.eq
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -19,13 +25,18 @@ import com.pxr.cymatic.audio.BiquadCoefficients
 import com.pxr.cymatic.data.model.EqPreset
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 @Composable
 fun EqBodePlot(
     preset: EqPreset,
     modifier: Modifier = Modifier,
     responseDb: FloatArray? = null,
+    activeBandIndex: Int? = null,
+    activeBandLimits: EqBandEditorLimits? = null,
+    onDragBand: ((frequencyHz: Float, gainDb: Float) -> Unit)? = null,
 ) {
+    val backgroundColor = MaterialTheme.colorScheme.background
     val onBackgroundColor = MaterialTheme.colorScheme.onBackground
     val secondaryColor = MaterialTheme.colorScheme.secondary
     val labelTextStyle = MaterialTheme.typography.bodySmall
@@ -123,10 +134,66 @@ fun EqBodePlot(
                 }
         }
 
+    val currentPreset by rememberUpdatedState(preset)
+    val currentActiveBandIndex by rememberUpdatedState(activeBandIndex)
+    val currentActiveBandLimits by rememberUpdatedState(activeBandLimits)
+    val currentOnDragBand by rememberUpdatedState(onDragBand)
+
+    val canDrag =
+        activeBandIndex != null &&
+            activeBandIndex in preset.bands.indices &&
+            onDragBand != null
+
+    val dragModifier =
+        if (canDrag) {
+            Modifier.pointerInput(Unit) {
+                fun applyPosition(offset: Offset) {
+                    val idx = currentActiveBandIndex ?: return
+                    val band = currentPreset.bands.getOrNull(idx) ?: return
+                    val callback = currentOnDragBand ?: return
+                    val limits = currentActiveBandLimits ?: EqBandEditorLimits()
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    if (w <= 0f || h <= 0f) return
+                    val xFrac = (offset.x / w).coerceIn(0f, 1f)
+                    val yFrac = (offset.y / h).coerceIn(0f, 1f)
+                    val freq =
+                        10.0.pow(minLog + xFrac * logRange)
+                            .toFloat()
+                            .coerceIn(limits.frequency)
+                            .roundToInt()
+                            .toFloat()
+                            .coerceIn(limits.frequency)
+                    val gain =
+                        if (limits.showGain) {
+                            val rawDb = (maxDb - yFrac * dbRange).toFloat()
+                            val step = limits.gainStep.coerceAtLeast(0.01f)
+                            ((rawDb / step).roundToInt() * step).coerceIn(limits.gain)
+                        } else {
+                            band.gain
+                        }
+                    callback(freq, gain)
+                }
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    applyPosition(down.position)
+                    drag(down.id) { change ->
+                        change.consume()
+                        applyPosition(change.position)
+                    }
+                }
+            }
+        } else {
+            Modifier
+        }
+
     Canvas(
-        modifier = modifier
-            .border(1.dp, secondaryColor)
-            .fillMaxSize()
+        modifier =
+            modifier
+                .fillMaxSize()
+                .then(dragModifier)
     ) {
         val width = size.width
         val height = size.height
@@ -229,5 +296,43 @@ fun EqBodePlot(
             color = onBackgroundColor,
             style = Stroke(width = with(density) { 1.dp.toPx() }),
         )
+
+        if (activeBandIndex != null && activeBandIndex in preset.bands.indices) {
+            val band = preset.bands[activeBandIndex]
+            val bx = xForFreq(band.frequency.toDouble().coerceIn(minFreq, maxFreq))
+            val by = yForDb(band.gain.toDouble().coerceIn(minDb, maxDb))
+            val strokePx = with(density) { 1.dp.toPx() }
+            val nodeSize = with(density) { 7.dp.toPx() }
+            val half = nodeSize / 2f
+
+            drawLine(
+                color = onBackgroundColor.copy(alpha = if (band.enabled) 0.35f else 0.18f),
+                start = Offset(bx, 0f),
+                end = Offset(bx, height),
+                strokeWidth = strokePx,
+            )
+
+            val topLeft = Offset(bx - half, by - half)
+            val squareSize = Size(nodeSize, nodeSize)
+            if (band.enabled) {
+                drawRect(
+                    color = onBackgroundColor,
+                    topLeft = topLeft,
+                    size = squareSize,
+                )
+            } else {
+                drawRect(
+                    color = backgroundColor,
+                    topLeft = topLeft,
+                    size = squareSize,
+                )
+                drawRect(
+                    color = secondaryColor,
+                    topLeft = topLeft,
+                    size = squareSize,
+                    style = Stroke(width = strokePx),
+                )
+            }
+        }
     }
 }
