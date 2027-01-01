@@ -179,6 +179,12 @@ jobs:
           name: signed-apk-player
           path: signed-apk
 
+      - name: Download signed Play AAB
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-aab-play
+          path: signed-aab
+
       - name: Download release notes
         uses: actions/download-artifact@v4
         with:
@@ -191,6 +197,7 @@ jobs:
           files: |
             ${{ github.workspace }}/signed-apk/*.apk
             ${{ github.workspace }}/signed-apk/*.apk.delta.json
+            ${{ github.workspace }}/signed-aab/*.aab
           body_path: ${{ github.workspace }}/release-notes.md
           tag_name: ${{ needs.resolve-tag.outputs.tag }}
           prerelease: ${{ contains(needs.resolve-tag.outputs.tag, '-') }}
